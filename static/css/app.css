@@ -78,6 +78,7 @@
   --r-sm: 9px;
   --container: 1120px;
   --gutter: clamp(16px, 4vw, 32px);
+  --header-height: 64px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --shadow-1: 0 4px 16px rgb(0 0 0 / 0.22);
   --shadow-2: 0 12px 32px rgb(0 0 0 / 0.42);
@@ -162,7 +163,7 @@ a:hover { text-decoration: underline; }
 }
 .site-header-inner {
   max-width: var(--container); margin: 0 auto; padding: 0 var(--gutter);
-  height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  height: var(--header-height); display: flex; align-items: center; justify-content: space-between; gap: 1rem;
 }
 .brand {
   display: inline-flex; align-items: center; gap: .6rem;
@@ -209,7 +210,7 @@ a:hover { text-decoration: underline; }
 .icon-btn:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: var(--surface-2); filter: none; }
 
 .mobile-nav {
-  display: none; position: fixed; inset: 64px 0 0 0; background: var(--bg);
+  display: none; position: fixed; inset: var(--header-height) 0 0 0; background: var(--bg);
   padding: 1rem var(--gutter) 2rem; z-index: 39; flex-direction: column; gap: .25rem;
   overflow-y: auto; border-top: 1px solid var(--border);
 }
@@ -617,9 +618,9 @@ code {
 .check-mark.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 
 /* —— Profile —— */
-.card[id] { scroll-margin-top: 126px; }
+.card[id] { scroll-margin-top: calc(var(--header-height) + 62px); }
 .subnav-pills {
-  position: sticky; top: 64px; z-index: 25;
+  position: sticky; top: var(--header-height); z-index: 25;
   display: flex; gap: .45rem; overflow-x: auto; padding: .65rem 0; margin: -.25rem 0 1rem;
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
@@ -1199,6 +1200,7 @@ code {
 .settings-grid .card { margin-bottom: 0; }
 .settings-span-2 { grid-column: 1 / -1; }
 .danger-card { border-color: var(--danger-border); }
+.theme-settings-row { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
 
 /* —— Misc —— */
 .photo {
@@ -1454,6 +1456,89 @@ button, .btn, input, select, textarea, summary, .chip-link {
   .qr-card-actions form button {
     width: 100%;
   }
+}
+
+/* Responsive sizing: compact on phones, balanced on tablets, spacious on desktop. */
+@media (max-width: 639px) {
+  :root {
+    --header-height: 58px;
+    --gutter: 16px;
+  }
+
+  body { font-size: .94rem; }
+  .wrap { padding: 1.15rem var(--gutter) 2.75rem; }
+  .site-header-inner { gap: .55rem; }
+  .brand { gap: .45rem; font-size: 1rem; }
+  .brand-mark { width: 28px; height: 28px; font-size: .8rem; }
+  .header-actions { gap: .3rem; }
+  .theme-btn { padding-inline: .65rem; font-size: .78rem; }
+  .nav-burger { padding-inline: .65rem; }
+
+  .card { padding: 1rem; margin-bottom: .85rem; }
+  .card-subtle { padding: .8rem .9rem; }
+  h1 { font-size: clamp(1.6rem, 7vw, 2rem); }
+  h2 { font-size: 1.1rem; }
+  h3 { font-size: .98rem; }
+  .page-header { margin-bottom: 1.1rem; }
+  .page-header-row { gap: .7rem; }
+  .page-desc { font-size: .9rem; }
+  .lead { font-size: .98rem; margin-bottom: 1rem; }
+  .page-actions { gap: .5rem; }
+  .page-actions .btn, .page-actions button { min-height: 2.75rem; }
+
+  .kpi-grid { gap: .6rem; margin: .85rem 0; }
+  .kpi { padding: .85rem .9rem; }
+  .stat { font-size: 1.55rem; }
+  .onboarding-step { padding: .65rem .7rem; font-size: .8rem; }
+  .profile-layout { gap: 1rem; }
+  .profile-photo-col { max-width: 156px; }
+  .profile-fields { gap: .65rem; }
+  .profile-photo { border-radius: var(--r-sm); }
+  .app-kanban { grid-template-columns: repeat(5, minmax(168px, 1fr)); gap: .55rem; }
+  .app-kanban-column { min-width: 168px; padding: .65rem; }
+  .app-kanban-card { padding: .65rem; }
+  .app-kanban-card h4 { font-size: .9rem; }
+  .theme-settings-row { align-items: stretch; flex-direction: column; }
+  .theme-settings-row button { width: 100%; }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  :root {
+    --header-height: 64px;
+    --gutter: clamp(20px, 4vw, 28px);
+  }
+
+  .wrap { padding-top: 1.6rem; padding-bottom: 3.25rem; }
+  .card { padding: 1.15rem 1.25rem; }
+  h1 { font-size: clamp(1.9rem, 2.6vw, 2.35rem); }
+  h2 { font-size: 1.18rem; }
+  .page-header { margin-bottom: 1.3rem; }
+  .kpi { padding: 1rem 1.05rem; }
+  .stat { font-size: 1.7rem; }
+  .profile-layout { grid-template-columns: 168px minmax(0, 1fr); gap: 1.15rem; }
+  .profile-photo { width: 168px; }
+  .app-kanban { grid-template-columns: repeat(5, minmax(205px, 1fr)); }
+  .app-kanban-column { min-width: 205px; }
+}
+
+@media (min-width: 1024px) {
+  :root { --header-height: 68px; }
+
+  .wrap { padding-top: 2rem; padding-bottom: 4rem; }
+  .site-header-inner { gap: 1.25rem; }
+  .brand { font-size: 1.16rem; }
+  .brand-mark { width: 32px; height: 32px; }
+  .card { padding: 1.4rem 1.5rem; }
+  h1 { font-size: clamp(2.15rem, 2.1vw, 2.65rem); }
+  h2 { font-size: 1.28rem; }
+  .page-header { margin-bottom: 1.7rem; }
+  .page-desc { font-size: 1rem; }
+  .kpi { padding: 1.15rem 1.25rem; }
+  .stat { font-size: 1.95rem; }
+  .profile-layout { grid-template-columns: 184px minmax(0, 1fr); gap: 1.5rem; }
+  .profile-photo { width: 184px; }
+  .app-kanban { gap: .9rem; }
+  .app-kanban-column { min-width: 210px; padding: .9rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

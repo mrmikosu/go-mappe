@@ -1,24 +1,23 @@
 (function () {
   function currentTheme() {
-    return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+    return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
   }
 
   function syncThemeButtons() {
     var cur = currentTheme();
     document.querySelectorAll("[data-theme-toggle]").forEach(function (btn) {
       var isLight = cur === "light";
-      btn.textContent = isLight ? "☾ Dunkel" : "☀ Hell";
+      btn.textContent = isLight ? "Dunkelmodus aktivieren" : "Hellmodus aktivieren";
       btn.setAttribute("aria-pressed", isLight ? "true" : "false");
-      btn.setAttribute("title", isLight ? "Zum dunklen Design wechseln" : "Zum hellen Design wechseln");
+      btn.setAttribute("aria-label", isLight ? "Dunkelmodus aktivieren" : "Hellmodus aktivieren");
+      btn.setAttribute("title", isLight ? "Dunkelmodus aktivieren" : "Hellmodus aktivieren");
     });
   }
 
   try {
     var savedTheme = localStorage.getItem("bp-theme");
-    if (savedTheme === "light" || savedTheme === "dark") {
-      document.documentElement.setAttribute("data-theme", savedTheme);
-    }
-  } catch (e) {}
+    document.documentElement.setAttribute("data-theme", savedTheme === "dark" ? "dark" : "light");
+  } catch (e) { document.documentElement.setAttribute("data-theme", "light"); }
 
   var legalTitles = { impressum: "Impressum", datenschutz: "Datenschutzerklärung" };
 
