@@ -243,6 +243,55 @@ func (s *Server) handleApplicationsGet(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (s *Server) handleJobImportGet(w http.ResponseWriter, r *http.Request) {
+	u := s.currentUser(r)
+	p, _ := s.Store.ProfileByUserID(u.ID)
+	s.page(w, r, "job_import.html", map[string]any{"User": u, "Profile": p, "Job": ImportedJob{}})
+}
+
+func (s *Server) handleJobImportPost(w http.ResponseWriter, r *http.Request) {
+	u := s.currentUser(r)
+	p, _ := s.Store.ProfileByUserID(u.ID)
+	_ = r.ParseForm()
+	if r.FormValue("action") == "save" {
+		company := strings.TrimSpace(r.FormValue("company"))
+		position := strings.TrimSpace(r.FormValue("position"))
+		if company == "" || position == "" {
+			http.Error(w, "Arbeitgeber und Position sind erforderlich.", http.StatusBadRequest)
+			return
+		}
+		detail := "Importierte Stellenanzeige"
+		if location := strings.TrimSpace(r.FormValue("location")); location != "" {
+			detail += "\nOrt: " + location
+		}
+		if salary := strings.TrimSpace(r.FormValue("salary")); salary != "" {
+			detail += "\nGehalt: " + salary
+		}
+		if deadline := strings.TrimSpace(r.FormValue("deadline")); deadline != "" {
+			detail += "\nFrist: " + deadline
+		}
+		app := models.Application{
+			ProfileID: p.ID, Company: company, Position: position, Status: "entwurf",
+			AppliedAt: time.Now().Format("2006-01-02"), SourceType: "other",
+			SourceDetail: "Stellenanzeigen-Import", JobURL: strings.TrimSpace(r.FormValue("url")),
+			JobDescription: strings.TrimSpace(r.FormValue("text")), Notes: detail,
+		}
+		if err := s.Store.CreateApplication(&app); err != nil {
+			http.Error(w, "Bewerbung konnte nicht angelegt werden.", http.StatusInternalServerError)
+			return
+		}
+		_ = s.Store.AddApplicationEvent(app.ID, p.ID, "created", "Aus Stellenanzeige importiert")
+		s.flashRedirect(w, r, "/app/bewerbungen?edit="+strconv.FormatInt(app.ID, 10), "Stellenanzeige importiert. Bitte Daten prüfen.")
+		return
+	}
+	job := ParseJobText(r.FormValue("text"), r.FormValue("url"))
+	if job.Company == "" || job.Position == "" {
+		s.render(w, "job_import.html", map[string]any{"User": u, "Profile": p, "Error": "Arbeitgeber oder Position konnten nicht erkannt werden. Bitte ergänzen Sie die Felder.", "Job": job})
+		return
+	}
+	s.render(w, "job_import.html", map[string]any{"User": u, "Profile": p, "Job": job})
+}
+
 func isFollowUpDue(a models.Application, today string) bool {
 	if a.FollowUpAt == "" || a.FollowUpAt > today {
 		return false

@@ -138,6 +138,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /app/qr/{id}/svg", s.requireAuth(s.handleQRSVG))
 
 	mux.HandleFunc("GET /app/bewerbungen", s.requireAuth(s.handleApplicationsGet))
+	mux.HandleFunc("GET /app/bewerbungen/import", s.requireAuth(s.handleJobImportGet))
+	mux.HandleFunc("POST /app/bewerbungen/import", s.requireAuth(s.handleJobImportPost))
 	mux.HandleFunc("POST /app/bewerbungen", s.requireAuth(s.handleApplicationCreate))
 	mux.HandleFunc("POST /app/bewerbungen/update", s.requireAuth(s.handleApplicationUpdate))
 	mux.HandleFunc("POST /app/bewerbungen/delete", s.requireAuth(s.handleApplicationDelete))

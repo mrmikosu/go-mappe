@@ -1,0 +1,69 @@
+{{define "job_import.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  {{template "head" .}}
+  <title>Stelle importieren · Bewerbungen</title>
+</head>
+<body>
+<div class="app-shell">
+  {{template "nav" .}}
+  <main class="wrap">
+    {{template "app_subnav" .}}
+    <header class="page-header">
+      <p class="page-eyebrow">Bewerbungen</p>
+      <h1>Stellenanzeige importieren</h1>
+      <p class="page-desc">Fügen Sie den Text einer Anzeige ein. Mappenwerk erkennt typische Felder regelbasiert und ohne externe Dienste.</p>
+    </header>
+
+    {{if .Error}}<div class="error" role="alert">{{.Error}}</div>{{end}}
+
+    <div class="grid grid-2">
+      <div class="card">
+        <h2>Quelle einfügen</h2>
+        <p class="muted">Am zuverlässigsten funktioniert der Import mit kopiertem Text. Die Originalanzeige bleibt als Stellenbeschreibung erhalten.</p>
+        <form method="post" action="/app/bewerbungen/import" class="stack">
+          <div class="field">
+            <label for="job-url">URL der Anzeige (optional)</label>
+            <input id="job-url" name="url" type="url" value="{{.Job.URL}}" placeholder="https://…"/>
+          </div>
+          <div class="field">
+            <label for="job-text">Anzeigentext</label>
+            <textarea id="job-text" name="text" rows="18" required placeholder="Arbeitgeber: Muster GmbH
+Position: Projektmanager
+Ort: Berlin
+Gehalt: 50.000–60.000 €
+Frist: 31.12.2026
+
+Aufgaben und Anforderungen …">{{.Job.Text}}</textarea>
+          </div>
+          <button type="submit">Felder erkennen →</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Erkannte Daten prüfen</h2>
+        <p class="muted">Nichts wird automatisch abgeschickt. Prüfen und korrigieren Sie die Felder vor dem Anlegen.</p>
+        <form method="post" action="/app/bewerbungen/import" class="stack">
+          <input type="hidden" name="action" value="save"/>
+          <input type="hidden" name="text" value="{{.Job.Text}}"/>
+          <div class="field"><label for="job-company">Arbeitgeber *</label><input id="job-company" name="company" value="{{.Job.Company}}" required/></div>
+          <div class="field"><label for="job-position">Position *</label><input id="job-position" name="position" value="{{.Job.Position}}" required/></div>
+          <div class="field"><label for="job-location">Ort</label><input id="job-location" name="location" value="{{.Job.Location}}"/></div>
+          <div class="field"><label for="job-salary">Gehalt</label><input id="job-salary" name="salary" value="{{.Job.Salary}}"/></div>
+          <div class="field"><label for="job-deadline">Bewerbungsfrist</label><input id="job-deadline" name="deadline" value="{{.Job.Deadline}}"/></div>
+          <input type="hidden" name="url" value="{{.Job.URL}}"/>
+          {{if .Job.Company}}
+          <button type="submit">Als Entwurf anlegen</button>
+          {{else}}
+          <button type="submit" disabled>Erst Felder erkennen</button>
+          {{end}}
+        </form>
+      </div>
+    </div>
+  </main>
+  {{template "footer" .}}
+</div>
+</body>
+</html>
+{{end}}
