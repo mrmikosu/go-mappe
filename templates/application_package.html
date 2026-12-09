@@ -1,0 +1,101 @@
+{{define "application_package.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  {{template "head" .}}
+  <title>Bewerbungspaket · Mappenwerk</title>
+</head>
+<body>
+<div class="app-shell">
+  {{template "nav" .}}
+  <main class="wrap">
+    {{$app := .Application}}
+    <header class="page-header page-header-row">
+      <div>
+        <h1>Bewerbungspaket</h1>
+        <p class="page-desc">{{$app.Position}} · {{$app.Company}}</p>
+      </div>
+      <a class="btn secondary" href="/app/bewerbungen?edit={{$app.ID}}">Zur Bewerbung</a>
+    </header>
+    {{if .Flash}}<div class="flash" role="status"><span>{{.Flash}}</span></div>{{end}}
+
+    <div class="grid grid-2">
+      <section class="card">
+        <h2>Paket zusammenstellen</h2>
+        <form class="stack" method="post" action="/app/bewerbungen/pakete/{{$app.ID}}">
+          <fieldset class="mode-fieldset">
+            <legend>Anschreiben</legend>
+            {{if $app.CoverLetter}}
+              <label class="check-label"><input type="checkbox" name="include_cover" value="1" checked/> Gespeichertes Anschreiben als PDF</label>
+              <p class="muted tiny">Der Brief übernimmt Absenderdaten aus dem Profil und die Kontaktdaten dieser Bewerbung.</p>
+            {{else}}
+              <p class="muted">Speichern Sie ein Anschreiben in der Bewerbung, um es hier auszuwählen.</p>
+            {{end}}
+          </fieldset>
+          <fieldset class="mode-fieldset">
+            <legend>Profilunterlagen</legend>
+            {{if .Documents}}
+              <p class="muted tiny">Die PDF folgt der Reihenfolge im Profil. Anlagen dürfen zusammen bis zu 32 MB groß sein.</p>
+              <div class="stack">
+                {{range .Documents}}
+                  <div class="row">
+                    <label class="check-label"><input type="checkbox" name="document_id" value="{{.ID}}"/> {{.Title}}</label>
+                    <a class="text-link tiny" href="/app/media/doc/{{.ID}}" target="_blank" rel="noopener" aria-label="{{.Title}} prüfen (neuer Tab)">Prüfen ↗</a>
+                  </div>
+                {{end}}
+              </div>
+            {{else}}
+              <p class="muted">PDF-Unterlagen können Sie <a href="/app/profil">im Profil hinzufügen</a>.</p>
+            {{end}}
+          </fieldset>
+          <div><button type="submit" {{if not (or $app.CoverLetter .Documents)}}disabled{{end}}>Paket erstellen</button></div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Gespeicherte Fassungen</h2>
+        {{if .Packages}}
+          <p class="muted">Laden Sie das Paket herunter. Nach dem Versand können Sie die verwendete Fassung hier als versendet ablegen.</p>
+          <ul class="check-list">
+            {{range .Packages}}
+              {{$package := .}}
+              <li id="paket-{{.ID}}">
+                <div class="stack">
+                  <div class="row">
+                    <strong>Paket {{.ID}}</strong>
+                    {{if .SentAt.IsZero}}<span class="status-pill">Erstellt</span>{{else}}<span class="status-pill ok">Versendet</span>{{end}}
+                  </div>
+                  <span class="muted tiny">{{.CreatedAt.Local.Format "02.01.2006 · 15:04"}} Uhr · {{len .FileNames}} {{if eq (len .FileNames) 1}}Datei{{else}}Dateien{{end}}</span>
+                  {{if not .SentAt.IsZero}}<span class="muted tiny">Versand erfasst am {{.SentAt.Local.Format "02.01.2006 · 15:04"}} Uhr</span>{{end}}
+                  <div class="row">
+                    <a class="btn {{if ne $.Selected .ID}}secondary{{end}} sm" href="/app/bewerbungen/pakete/{{$app.ID}}/{{.ID}}/pdf">Gesamt-PDF</a>
+                    <a class="btn secondary sm" href="/app/bewerbungen/pakete/{{$app.ID}}/{{.ID}}/zip">Einzeldateien (ZIP)</a>
+                    {{if .SentAt.IsZero}}
+                      <form method="post" action="/app/bewerbungen/pakete/{{$app.ID}}/{{.ID}}/versendet">
+                        <button type="submit" class="secondary sm">Als versendet markieren</button>
+                      </form>
+                    {{end}}
+                  </div>
+                  <details>
+                    <summary>Einzelne PDFs herunterladen</summary>
+                    <div class="stack">
+                      {{range $index, $name := .FileNames}}
+                        <a class="text-link" href="/app/bewerbungen/pakete/{{$app.ID}}/{{$package.ID}}/datei/{{$index}}">{{$name}}</a>
+                      {{end}}
+                    </div>
+                  </details>
+                </div>
+              </li>
+            {{end}}
+          </ul>
+        {{else}}
+          <p class="muted">Hier erscheinen die fertige Gesamt-PDF und die Einzeldateien für Jobportale.</p>
+        {{end}}
+      </section>
+    </div>
+  </main>
+  {{template "footer" .}}
+</div>
+</body>
+</html>
+{{end}}

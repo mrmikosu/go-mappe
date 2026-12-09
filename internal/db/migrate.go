@@ -193,6 +193,16 @@ CREATE TABLE IF NOT EXISTS applications (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS application_packages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  application_id INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  sent_at TEXT NOT NULL DEFAULT '',
+  file_names TEXT NOT NULL,
+  pdf BLOB NOT NULL,
+  zip BLOB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_application_packages_app ON application_packages(application_id, id);
 CREATE TABLE IF NOT EXISTS application_proofs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   application_id INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,

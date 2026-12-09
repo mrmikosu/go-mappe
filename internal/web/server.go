@@ -139,6 +139,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /app/qr/{id}/svg", s.requireAuth(s.handleQRSVG))
 
 	mux.HandleFunc("GET /app/bewerbungen", s.requireAuth(s.handleApplicationsGet))
+	mux.HandleFunc("GET /app/bewerbungen/pakete/{id}", s.requireAuth(s.handleApplicationPackageGet))
+	mux.HandleFunc("POST /app/bewerbungen/pakete/{id}", s.requireAuth(s.handleApplicationPackageCreate))
+	mux.HandleFunc("GET /app/bewerbungen/pakete/{id}/{package}/{format}", s.requireAuth(s.handleApplicationPackageDownload))
+	mux.HandleFunc("GET /app/bewerbungen/pakete/{id}/{package}/datei/{file}", s.requireAuth(s.handleApplicationPackageDownload))
+	mux.HandleFunc("POST /app/bewerbungen/pakete/{id}/{package}/versendet", s.requireAuth(s.handleApplicationPackageSent))
 	mux.HandleFunc("GET /app/bewerbungen/import", s.requireAuth(s.handleJobImportGet))
 	mux.HandleFunc("POST /app/bewerbungen/import", s.requireAuth(s.handleJobImportPost))
 	mux.HandleFunc("POST /app/bewerbungen", s.requireAuth(s.handleApplicationCreate))
