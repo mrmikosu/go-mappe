@@ -84,8 +84,8 @@ func main() {
 			log.Fatal("Gültige Admin-E-Mail angeben.")
 		}
 		password := os.Getenv("MAPPENWERK_ADMIN_PASSWORD")
-		if len(password) < 16 || len(password) > 72 || password == seed.Password {
-			log.Fatal("Eigenes Admin-Passwort mit 16–72 Bytes setzen.")
+		if len(password) < 12 || len(password) > 72 || password == seed.Password {
+			log.Fatal("Eigenes Admin-Passwort mit 12–72 Bytes setzen.")
 		}
 		hash, err := auth.HashPassword(password)
 		if err != nil {
