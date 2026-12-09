@@ -55,6 +55,7 @@ func (s *Server) handleMappeGet(w http.ResponseWriter, r *http.Request) {
 	u := s.currentUser(r)
 	p, _ := s.Store.ProfileByUserID(u.ID)
 	pub, _ := s.Store.ActivePublication(p.ID)
+	versions, _ := s.Store.PublicationsByProfile(p.ID)
 	var publicURL string
 	stale := false
 	if pub != nil {
@@ -63,11 +64,35 @@ func (s *Server) handleMappeGet(w http.ResponseWriter, r *http.Request) {
 	}
 	docs, _ := s.Store.ListDocuments(p.ID)
 	s.page(w, r, "mappe.html", map[string]any{
-		"User": u, "Profile": p, "Pub": pub, "PublicURL": publicURL, "Stale": stale, "Docs": docs,
+		"User": u, "Profile": p, "Pub": pub, "Versions": versions, "PublicURL": publicURL, "Stale": stale, "Docs": docs,
 		"TemplateLabel": mappe.TemplateLabels[p.PublishTemplate],
 		"Sections":      mappe.ParseSections(p.PublishSectionsJSON), "Templates": mappe.TemplateOrder,
 		"TemplateLabels": mappe.TemplateLabels, "TemplateHints": mappe.TemplateHints, "SectionLabels": mappe.SectionLabels,
 	})
+}
+
+func (s *Server) handleMappeVersionPreview(w http.ResponseWriter, r *http.Request) {
+	u := s.currentUser(r)
+	p, _ := s.Store.ProfileByUserID(u.ID)
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	version, err := s.Store.PublicationByID(id)
+	if err != nil || version == nil || version.ProfileID != p.ID {
+		http.NotFound(w, r)
+		return
+	}
+	var snap models.MappeSnapshot
+	if err := json.Unmarshal([]byte(version.SnapshotJSON), &snap); err != nil {
+		http.Error(w, "Version ungültig", http.StatusInternalServerError)
+		return
+	}
+	html, err := mappe.RenderWithOptions(snap, "preview", s.publicBase(), true)
+	if err != nil {
+		http.Error(w, "Version konnte nicht gerendert werden", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "private, no-store")
+	_, _ = w.Write([]byte(html))
 }
 
 func (s *Server) handleMappePublishGet(w http.ResponseWriter, r *http.Request) {

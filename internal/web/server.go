@@ -114,6 +114,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /app/docs/reorder", s.requireAuth(s.handleDocReorder))
 
 	mux.HandleFunc("GET /app/mappe", s.requireAuth(s.handleMappeGet))
+	mux.HandleFunc("GET /app/mappe/version/{id}", s.requireAuth(s.handleMappeVersionPreview))
 	mux.HandleFunc("GET /app/mappe/veroeffentlichen", s.requireAuth(s.handleMappePublishGet))
 	mux.HandleFunc("POST /app/mappe/settings", s.requireAuth(s.handleMappeSettings))
 	mux.HandleFunc("POST /app/mappe/preview", s.requireAuth(s.handleMappePreview))

@@ -524,6 +524,26 @@ func (s *Store) PublicationByID(id int64) (*models.Publication, error) {
 	))
 }
 
+func (s *Store) PublicationsByProfile(profileID int64) ([]models.Publication, error) {
+	rows, err := s.DB.Query(`SELECT id, profile_id, token_hash, public_token, status, snapshot_json, html_path, published_at
+		FROM publications WHERE profile_id=? ORDER BY published_at DESC`, profileID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []models.Publication
+	for rows.Next() {
+		var p models.Publication
+		var published string
+		if err := rows.Scan(&p.ID, &p.ProfileID, &p.TokenHash, &p.PublicToken, &p.Status, &p.SnapshotJSON, &p.HTMLPath, &published); err != nil {
+			return nil, err
+		}
+		p.PublishedAt = parseTime(published)
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) scanPub(row *sql.Row) (*models.Publication, error) {
 	var p models.Publication
 	var published string

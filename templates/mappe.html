@@ -63,6 +63,28 @@
     {{end}}
   </div>
 
+  {{if gt (len .Versions) 1}}
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>Versionsverlauf</h2>
+        <p class="muted">Frühere Veröffentlichungen bleiben zur Kontrolle erhalten. Öffentliche Links älterer Versionen sind deaktiviert.</p>
+      </div>
+    </div>
+    <ul class="check-list">
+      {{range .Versions}}
+      <li>
+        <div style="min-width:0;flex:1">
+          <strong>{{.PublishedAt.Format "02.01.2006 · 15:04"}} Uhr</strong>
+          <div class="muted tiny">{{if eq .Status "published"}}Aktuell veröffentlicht{{else}}Archivierte Version{{end}}</div>
+        </div>
+        <a class="btn secondary sm" href="/app/mappe/version/{{.ID}}" target="_blank" rel="noopener">Vorschau öffnen ↗</a>
+      </li>
+      {{end}}
+    </ul>
+  </div>
+  {{end}}
+
   {{if .PublicURL}}
   <div class="card danger-card">
     <div class="card-head">
