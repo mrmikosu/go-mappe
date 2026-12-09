@@ -289,6 +289,15 @@ type Application struct {
 	Proofs         []ApplicationProof
 }
 
+type ApplicationEvent struct {
+	ID            int64
+	ApplicationID int64
+	ProfileID     int64
+	Kind          string
+	Detail        string
+	CreatedAt     time.Time
+}
+
 type CoverTemplate struct {
 	ID        int64
 	ProfileID int64

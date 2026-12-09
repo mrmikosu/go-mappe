@@ -180,6 +180,10 @@ func (s *Server) handleApplicationsGet(w http.ResponseWriter, r *http.Request) {
 	if preQRID > 0 {
 		preQR, _ = s.Store.QRByID(preQRID, p.ID)
 	}
+	var editEvents []models.ApplicationEvent
+	if editID > 0 {
+		editEvents, _ = s.Store.ListApplicationEvents(editID, p.ID)
+	}
 
 	today := time.Now().Format("2006-01-02")
 	total := len(apps)
@@ -219,6 +223,7 @@ func (s *Server) handleApplicationsGet(w http.ResponseWriter, r *http.Request) {
 		"CopyApp":        copyApp,
 		"SelectedTpl":    selectedTpl,
 		"PreQR":          preQR,
+		"EditEvents":     editEvents,
 		"Today":          today,
 		"TotalCount":     total,
 		"DraftCount":     draftCount,
@@ -263,6 +268,7 @@ func (s *Server) handleApplicationCreate(w http.ResponseWriter, r *http.Request)
 		http.Error(w, err.Error(), 500)
 		return
 	}
+	_ = s.Store.AddApplicationEvent(a.ID, p.ID, "created", "Bewerbung angelegt")
 	msg := "Bewerbung erfasst."
 	if r.MultipartForm != nil {
 		if ok, errMsg := s.saveProofFromForm(r, p.ID, a.ID, "proof", r.FormValue("proof_title")); errMsg != "" {
@@ -290,8 +296,12 @@ func (s *Server) handleApplicationUpdate(w http.ResponseWriter, r *http.Request)
 	}
 	switch r.FormValue("action") {
 	case "set_status":
+		oldStatus := existing.Status
 		existing.Status = normalizeAppStatus(r.FormValue("status"))
 		_ = s.Store.UpdateApplication(existing)
+		if oldStatus != existing.Status {
+			_ = s.Store.AddApplicationEvent(existing.ID, p.ID, "status", "Status: "+appStatusLabels[oldStatus]+" → "+appStatusLabels[existing.Status])
+		}
 		s.flashRedirect(w, r, redirect, "Status auf „"+appStatusLabels[existing.Status]+"“ gesetzt.")
 		return
 	case "set_amt_status":
@@ -306,6 +316,7 @@ func (s *Server) handleApplicationUpdate(w http.ResponseWriter, r *http.Request)
 		case "clear":
 			existing.FollowUpAt = ""
 			_ = s.Store.UpdateApplication(existing)
+			_ = s.Store.AddApplicationEvent(existing.ID, p.ID, "followup", "Nachfass-Termin abgeschlossen")
 			s.flashRedirect(w, r, redirect, "Nachhak-Termin abgeschlossen.")
 		case "plus7":
 			base := time.Now()
@@ -316,10 +327,12 @@ func (s *Server) handleApplicationUpdate(w http.ResponseWriter, r *http.Request)
 			}
 			existing.FollowUpAt = base.AddDate(0, 0, 7).Format("2006-01-02")
 			_ = s.Store.UpdateApplication(existing)
+			_ = s.Store.AddApplicationEvent(existing.ID, p.ID, "followup", "Nachfass-Termin auf "+existing.FollowUpAt+" gesetzt")
 			s.flashRedirect(w, r, redirect, "Nachhak-Termin auf "+existing.FollowUpAt+" verschoben.")
 		default:
 			existing.FollowUpAt = strings.TrimSpace(r.FormValue("follow_up_at"))
 			_ = s.Store.UpdateApplication(existing)
+			_ = s.Store.AddApplicationEvent(existing.ID, p.ID, "followup", "Nachfass-Termin aktualisiert")
 			s.flashRedirect(w, r, redirect, "Nachhak-Termin gespeichert.")
 		}
 		return
@@ -334,6 +347,7 @@ func (s *Server) handleApplicationUpdate(w http.ResponseWriter, r *http.Request)
 		http.Error(w, err.Error(), 500)
 		return
 	}
+	_ = s.Store.AddApplicationEvent(existing.ID, p.ID, "updated", "Bewerbungsdaten aktualisiert")
 	s.flashRedirect(w, r, redirect, "Bewerbung gespeichert.")
 }
 
@@ -375,6 +389,7 @@ func (s *Server) handleApplicationProofUpload(w http.ResponseWriter, r *http.Req
 		app.AmtStatus = "nachgewiesen"
 		_ = s.Store.UpdateApplication(app)
 	}
+	_ = s.Store.AddApplicationEvent(app.ID, p.ID, "proof", "Beleg hochgeladen: "+app.Position)
 	s.flashRedirect(w, r, "/app/bewerbungen", "Beleg hochgeladen.")
 }
 

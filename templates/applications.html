@@ -219,6 +219,16 @@
             <h3>Bewerbung bearbeiten · {{.Company}}</h3>
             <a class="btn secondary sm" href="/app/bewerbungen">Abbrechen</a>
           </div>
+          {{if $.EditEvents}}
+          <details class="application-timeline" style="margin-bottom:1rem">
+            <summary>Aktivitätsverlauf ({{len $.EditEvents}})</summary>
+            <ul class="check-list">
+              {{range $.EditEvents}}
+              <li><div><strong>{{.Detail}}</strong><div class="muted tiny">{{.CreatedAt.Format "02.01.2006 · 15:04"}} Uhr</div></div></li>
+              {{end}}
+            </ul>
+          </details>
+          {{end}}
           <div class="grid grid-2">
             <div class="field"><label>Firma *</label><input name="company" value="{{.Company}}" required/></div>
             <div class="field"><label>Position *</label><input name="position" value="{{.Position}}" required/></div>

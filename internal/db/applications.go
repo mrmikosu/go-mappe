@@ -63,6 +63,30 @@ func (s *Store) ListApplications(profileID int64) ([]models.Application, error) 
 	return apps, pRows.Err()
 }
 
+func (s *Store) AddApplicationEvent(applicationID, profileID int64, kind, detail string) error {
+	_, err := s.DB.Exec(`INSERT INTO application_events(application_id, profile_id, kind, detail, created_at) VALUES(?,?,?,?,?)`, applicationID, profileID, kind, detail, now())
+	return err
+}
+
+func (s *Store) ListApplicationEvents(applicationID, profileID int64) ([]models.ApplicationEvent, error) {
+	rows, err := s.DB.Query(`SELECT id, application_id, profile_id, kind, detail, created_at FROM application_events WHERE application_id=? AND profile_id=? ORDER BY created_at DESC, id DESC`, applicationID, profileID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var events []models.ApplicationEvent
+	for rows.Next() {
+		var e models.ApplicationEvent
+		var created string
+		if err := rows.Scan(&e.ID, &e.ApplicationID, &e.ProfileID, &e.Kind, &e.Detail, &created); err != nil {
+			return nil, err
+		}
+		e.CreatedAt = parseTime(created)
+		events = append(events, e)
+	}
+	return events, rows.Err()
+}
+
 func (s *Store) ApplicationByID(id, profileID int64) (*models.Application, error) {
 	row := s.DB.QueryRow(
 		`SELECT a.id, a.profile_id, a.company, a.position, a.status, a.applied_at, a.follow_up_at,
