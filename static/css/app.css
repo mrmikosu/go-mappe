@@ -1544,16 +1544,28 @@ button, .btn, input, select, textarea, summary, .chip-link {
 
 /* UX hierarchy: make the next action and progress visible before details. */
 .dashboard-focus {
+  position: relative; overflow: hidden;
   display: flex; align-items: center; justify-content: space-between; gap: 1.25rem;
   margin: 0 0 1.1rem; padding: 1.15rem 1.25rem;
   border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border));
   border-radius: var(--r); background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  animation: focusReveal .35s var(--ease) both;
+}
+.dashboard-focus::after {
+  content: ""; position: absolute; width: 18rem; height: 18rem; right: -9rem; top: -11rem;
+  border-radius: 50%; pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 17%, transparent); filter: blur(1px);
 }
 .dashboard-focus-copy { min-width: 0; }
+.dashboard-focus-copy, .dashboard-focus-actions { position: relative; z-index: 1; }
 .dashboard-focus-copy .page-eyebrow { margin-bottom: .2rem; }
 .dashboard-focus h2 { margin-bottom: .25rem; }
 .dashboard-focus p:not(.page-eyebrow) { margin: 0; color: var(--muted); }
 .dashboard-focus-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .55rem; flex-shrink: 0; }
+@keyframes focusReveal {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
 .profile-progress {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .55rem;
