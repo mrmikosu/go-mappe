@@ -1,0 +1,328 @@
+{{define "profile.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  {{template "head" .}}
+  <title>Profil · Mappenwerk</title>
+</head>
+<body>
+<div class="app-shell">
+  {{template "nav" .}}
+  <div class="wrap">
+  {{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+  <header class="page-header">
+    <p class="page-eyebrow">Profil</p>
+    <h1>{{.Profile.FirstName}} {{.Profile.LastName}}</h1>
+    <p class="page-desc">Stammdaten, Foto, Video, Kompetenzen und Werdegang für Mappe und Druckkarten. Das QR-Design stellen Sie unter Druckkarten ein.</p>
+  </header>
+
+  <div class="card" id="stammdaten">
+    <div class="card-head">
+      <h2>Persönliche Daten &amp; Positionierung</h2>
+      <p class="muted">Name, Kontakt, Headline und Kurzbio für Mappe, vCard und Druckkarten.</p>
+    </div>
+    <form method="post" action="/app/profil" class="profile-layout">
+      <aside class="profile-photo-col">
+        {{if .Profile.PhotoPath}}
+          <img class="profile-photo" src="/app/media/photo?v={{.Profile.UpdatedAt.Unix}}" alt="Profilfoto"/>
+        {{else}}
+          <div class="profile-photo placeholder">Kein Foto</div>
+        {{end}}
+        <label class="btn secondary file-btn">
+          {{if .Profile.PhotoPath}}Foto ersetzen{{else}}Foto wählen{{end}}
+          <input type="file" id="photo-pick" accept="image/jpeg,image/png,image/webp,image/gif"/>
+        </label>
+        {{if .Profile.PhotoPath}}
+        <button type="button" class="text-danger-link" id="photo-delete-btn">Foto entfernen</button>
+        {{end}}
+      </aside>
+      <div class="profile-fields">
+        <div class="grid grid-2">
+          <div><label>Vorname</label><input name="first_name" value="{{.Profile.FirstName}}" required/></div>
+          <div><label>Nachname</label><input name="last_name" value="{{.Profile.LastName}}" required/></div>
+        </div>
+        <label>Positionierung / Slogan</label>
+        <input name="headline" value="{{.Profile.Headline}}" placeholder="z. B. Projektleitung · Digitale Produkte"/>
+        <p class="field-hint">Kopf der Mappe und Unterzeile auf Druckkarten.</p>
+        <label>Kurzbio</label>
+        <textarea name="short_bio" rows="5">{{.Profile.ShortBio}}</textarea>
+        <p class="field-hint">Nur in der Mappe. Absätze mit Leerzeile trennen.</p>
+        <label>Was macht mich aus (Mini-Bio)</label>
+        <textarea name="mini_bio" rows="3">{{.Profile.MiniBio}}</textarea>
+        <p class="field-hint">Nur Druckkarten – Visitenkarte ~90 Zeichen.</p>
+        <label>Persönliches Leitmotiv / Zitat (optional)</label>
+        <input name="claim_quote" value="{{.Profile.ClaimQuote}}" placeholder="z. B. Strategie entfaltet ihren Wert erst in der Umsetzung."/>
+        <label>Kompetenzen / Skills (kommagetrennt)</label>
+        <input name="skills" id="skills-input" value="{{.Skills}}" placeholder="Projektmanagement, React, Moderation…"/>
+        <div id="skill-chips" class="chip-row"></div>
+        <div class="grid grid-2 profile-contact">
+          <div><label>Telefon</label><input name="phone" value="{{.Profile.Phone}}" type="tel"/></div>
+          <div><label>Stadt</label><input name="city" value="{{.Profile.City}}"/></div>
+          <div><label>Straße &amp; Hausnummer (vCard)</label><input name="street" value="{{.Profile.Street}}"/></div>
+          <div class="grid" style="grid-template-columns:110px 1fr;gap:.55rem">
+            <div><label>PLZ</label><input name="postal_code" value="{{.Profile.PostalCode}}"/></div>
+            <div><label>Land</label><input name="country" value="{{.Profile.Country}}" placeholder="Deutschland"/></div>
+          </div>
+          <div><label>LinkedIn-URL</label><input name="linkedin_url" value="{{.Profile.LinkedInURL}}" type="url" placeholder="https://linkedin.com/in/…"/></div>
+          <div><label>Website / Portfolio</label><input name="website_url" value="{{.Profile.WebsiteURL}}" type="url" placeholder="https://…"/></div>
+        </div>
+        <p style="margin-top:1rem"><button type="submit">Profil speichern</button></p>
+      </div>
+    </form>
+  </div>
+  <form id="photo-upload" method="post" action="/app/profil/photo" enctype="multipart/form-data" hidden>
+    <input type="file" name="photo" id="photo-file" accept="image/*"/>
+  </form>
+  <form id="photo-delete" method="post" action="/app/profil/photo/delete" hidden></form>
+
+  <div class="card" id="refs">
+    <div class="card-head">
+      <h2>Referenzen</h2>
+      <p class="muted">Empfehlungen mit optionalem Link und Logo – erscheinen in der Mappe, nicht auf Druckkarten.</p>
+    </div>
+    {{range .Refs}}
+    <div class="ref-row">
+      {{if .LogoPath}}
+        <img class="ref-avatar" src="/app/media/ref/{{.ID}}" alt=""/>
+      {{else}}
+        <div class="ref-avatar">{{slice .Name 0 1}}</div>
+      {{end}}
+      <div class="grow">
+        {{if eq $.EditRefID .ID}}
+        <form method="post" action="/app/refs/update" class="stack">
+          <input type="hidden" name="id" value="{{.ID}}"/>
+          <div class="grid grid-2">
+            <div><label>Name</label><input name="name" value="{{.Name}}" required/></div>
+            <div><label>Rolle / Firma</label><input name="role" value="{{.Role}}"/></div>
+          </div>
+          <label>URL</label><input name="url" value="{{.URL}}" placeholder="https://"/>
+          <div class="row">
+            <button type="submit">Speichern</button>
+            <a class="btn secondary" href="/app/profil#refs">Abbrechen</a>
+          </div>
+        </form>
+        {{else}}
+        <strong>{{.Name}}</strong>
+        {{if .Role}}<div class="muted">{{.Role}}</div>{{end}}
+        {{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener">Link öffnen ↗</a>{{end}}
+        <div class="row" style="margin-top:.5rem">
+          <a class="text-link subtle" href="/app/profil?edit_ref={{.ID}}#refs">Bearbeiten</a>
+          <form method="post" action="/app/refs/logo" enctype="multipart/form-data" class="inline-file">
+            <input type="hidden" name="id" value="{{.ID}}"/>
+            <label class="text-link subtle">Logo<input type="file" name="logo" accept="image/*" onchange="this.form.submit()"/></label>
+          </form>
+          <form method="post" action="/app/refs/delete" onsubmit="return confirm('Referenz löschen?');">
+            <input type="hidden" name="id" value="{{.ID}}"/>
+            <button type="submit" class="text-danger-link">Löschen</button>
+          </form>
+        </div>
+        {{end}}
+      </div>
+    </div>
+    {{else}}
+    <p class="muted">Noch keine Referenzen hinterlegt.</p>
+    {{end}}
+    <form method="post" action="/app/refs" class="stack profile-add-form">
+      <div class="grid grid-2">
+        <div><label>Name</label><input name="name" required/></div>
+        <div><label>Rolle / Firma</label><input name="role"/></div>
+      </div>
+      <label>URL (optional)</label><input name="url" placeholder="https://"/>
+      <button type="submit">Referenz hinzufügen</button>
+    </form>
+  </div>
+
+  <div class="card" id="video">
+    <div class="card-head">
+      <h2>Video-Bewerbung</h2>
+      <p class="muted">
+        {{if .Profile.VideoPath}}{{.Profile.VideoMime}} · CRT-Look steuern Sie unter Mappe → Veröffentlichen.{{else}}Kurze persönliche Vorstellung (MP4/WebM/MOV).{{end}}
+      </p>
+    </div>
+    {{if .Profile.VideoPath}}
+      <video class="video-preview" controls playsinline preload="metadata" src="/app/media/video?v={{.Profile.UpdatedAt.Unix}}"></video>
+      <div class="row" style="margin:.75rem 0">
+        <a class="btn secondary" href="/app/mappe/veroeffentlichen">In Mappe aktualisieren</a>
+        <form method="post" action="/app/profil/video/delete" onsubmit="return confirm('Video wirklich löschen?');">
+          <button type="submit" class="btn danger">Video löschen</button>
+        </form>
+      </div>
+      <p class="muted">Video ersetzen:</p>
+    {{end}}
+    <form method="post" action="/app/profil/video" enctype="multipart/form-data" class="stack">
+      <input type="file" name="video" accept="video/mp4,video/webm,video/quicktime,video/ogg" required/>
+      <button type="submit">{{if .Profile.VideoPath}}Video hochladen / ersetzen{{else}}Video hochladen{{end}}</button>
+    </form>
+  </div>
+
+  <div class="card" id="career">
+    <div class="card-head">
+      <h2>Werdegang</h2>
+      <p class="muted">Reihenfolge = Mappe. Schwerpunkt und höchster Abschluss steuern Hervorhebung und Druckkarten-Fakten.</p>
+    </div>
+    <ul class="career-list">
+      {{range $i, $c := .Careers}}
+      <li class="career-item">
+        <div class="career-move">
+          <form method="post" action="/app/career/update">
+            <input type="hidden" name="id" value="{{$c.ID}}"/>
+            <input type="hidden" name="action" value="move_up"/>
+            <button type="submit" class="icon-btn" {{if eq $i 0}}disabled{{end}} aria-label="Nach oben">↑</button>
+          </form>
+          <form method="post" action="/app/career/update">
+            <input type="hidden" name="id" value="{{$c.ID}}"/>
+            <input type="hidden" name="action" value="move_down"/>
+            <button type="submit" class="icon-btn" {{if eq (add $i 1) $.CareerCount}}disabled{{end}} aria-label="Nach unten">↓</button>
+          </form>
+        </div>
+        <div class="grow">
+          {{if eq $.EditCareerID $c.ID}}
+          <form method="post" action="/app/career/update" class="stack">
+            <input type="hidden" name="id" value="{{$c.ID}}"/>
+            <div class="grid grid-2">
+              <div><label>Art</label>
+                <select name="kind">
+                  <option value="job" {{if eq $c.Kind "job"}}selected{{end}}>Beruf</option>
+                  <option value="education" {{if eq $c.Kind "education"}}selected{{end}}>Ausbildung</option>
+                  <option value="project" {{if eq $c.Kind "project"}}selected{{end}}>Projekt</option>
+                </select>
+              </div>
+              <div><label>Titel</label><input name="title" value="{{$c.Title}}" required/></div>
+              <div><label>Organisation</label><input name="org" value="{{$c.Org}}"/></div>
+              <div><label>Von</label><input name="start_date" value="{{$c.StartDate}}" placeholder="2020-01"/></div>
+              <div><label>Bis</label><input name="end_date" value="{{$c.EndDate}}" placeholder="heute"/></div>
+            </div>
+            <label><input type="checkbox" name="featured" value="1" {{if $c.Featured}}checked{{end}}/> Schwerpunkt</label>
+            <label><input type="checkbox" name="is_highest_degree" value="1" {{if $c.IsHighestDegree}}checked{{end}}/> Höchster Abschluss</label>
+            <label>Beschreibung</label><textarea name="description" rows="3">{{$c.Description}}</textarea>
+            <div class="row">
+              <button type="submit">Speichern</button>
+              <a class="btn secondary" href="/app/profil#career">Abbrechen</a>
+            </div>
+          </form>
+          {{else}}
+          <div class="analytics-title-row">
+            <span class="status-pill">{{if eq $c.Kind "education"}}Ausbildung{{else if eq $c.Kind "project"}}Projekt{{else}}Beruf{{end}}</span>
+            {{if $c.Featured}}<span class="status-pill ok">Schwerpunkt</span>{{end}}
+            {{if $c.IsHighestDegree}}<span class="status-pill ok">Höchster Abschluss</span>{{end}}
+          </div>
+          <p class="career-title">{{$c.Title}}</p>
+          <p class="muted">{{$c.Org}}{{if $c.StartDate}} · {{$c.StartDate}}{{end}}{{if $c.EndDate}} – {{$c.EndDate}}{{else if $c.StartDate}} – heute{{end}}</p>
+          {{if $c.Description}}<p class="muted career-desc">{{$c.Description}}</p>{{end}}
+          <div class="career-actions">
+            <form method="post" action="/app/career/update">
+              <input type="hidden" name="id" value="{{$c.ID}}"/><input type="hidden" name="action" value="toggle_featured"/>
+              <button type="submit" class="text-link subtle">{{if $c.Featured}}Schwerpunkt entfernen{{else}}Als Schwerpunkt{{end}}</button>
+            </form>
+            {{if eq $c.Kind "education"}}
+            <form method="post" action="/app/career/update">
+              <input type="hidden" name="id" value="{{$c.ID}}"/><input type="hidden" name="action" value="toggle_degree"/>
+              <button type="submit" class="text-link subtle">{{if $c.IsHighestDegree}}Abschluss-Markierung entfernen{{else}}Höchster Abschluss{{end}}</button>
+            </form>
+            {{end}}
+            <a class="text-link subtle" href="/app/profil?edit={{$c.ID}}#career">Bearbeiten</a>
+            <form method="post" action="/app/career/delete" onsubmit="return confirm('Station löschen?');">
+              <input type="hidden" name="id" value="{{$c.ID}}"/>
+              <button type="submit" class="text-danger-link">Löschen</button>
+            </form>
+          </div>
+          {{end}}
+        </div>
+      </li>
+      {{else}}
+      <li class="muted">Noch keine Stationen.</li>
+      {{end}}
+    </ul>
+    <form method="post" action="/app/career" class="stack profile-add-form">
+      <h3>{{if .EditCareerID}}Neue Station{{else}}Neue Station{{end}}</h3>
+      <div class="grid grid-2">
+        <div><label>Art</label>
+          <select name="kind"><option value="job">Beruf</option><option value="education">Ausbildung</option><option value="project">Projekt</option></select>
+        </div>
+        <div><label>Titel</label><input name="title" required/></div>
+        <div><label>Organisation</label><input name="org"/></div>
+        <div><label>Von</label><input name="start_date" placeholder="2020-01"/></div>
+        <div><label>Bis</label><input name="end_date" placeholder="heute"/></div>
+      </div>
+      <label><input type="checkbox" name="featured" value="1"/> Schwerpunkt</label>
+      <label><input type="checkbox" name="is_highest_degree" value="1"/> Höchster Abschluss</label>
+      <label>Beschreibung</label><textarea name="description"></textarea>
+      <button type="submit">Hinzufügen</button>
+    </form>
+  </div>
+
+  <div class="card" id="docs">
+    <div class="card-head">
+      <h2>Dokumente (PDF)</h2>
+      <p class="muted">Lebenslauf, Zeugnisse usw. Reihenfolge steuert die Mappe.</p>
+    </div>
+    <ul class="doc-list">
+      {{range $i, $d := .Docs}}
+      <li class="doc-item">
+        <div class="career-move">
+          <form method="post" action="/app/docs/reorder">
+            <input type="hidden" name="id" value="{{$d.ID}}"/><input type="hidden" name="action" value="move_up"/>
+            <button type="submit" class="icon-btn" {{if eq $i 0}}disabled{{end}} aria-label="Nach oben">↑</button>
+          </form>
+          <form method="post" action="/app/docs/reorder">
+            <input type="hidden" name="id" value="{{$d.ID}}"/><input type="hidden" name="action" value="move_down"/>
+            <button type="submit" class="icon-btn" {{if eq (add $i 1) $.DocCount}}disabled{{end}} aria-label="Nach unten">↓</button>
+          </form>
+        </div>
+        <form method="post" action="/app/docs/rename" class="doc-rename grow row">
+          <input type="hidden" name="id" value="{{$d.ID}}"/>
+          <input name="title" value="{{$d.Title}}" required/>
+          <button type="submit" class="secondary">Umbenennen</button>
+        </form>
+        <form method="post" action="/app/docs/delete" onsubmit="return confirm('Dokument löschen?');">
+          <input type="hidden" name="id" value="{{$d.ID}}"/>
+          <button type="submit" class="btn danger">Löschen</button>
+        </form>
+      </li>
+      {{else}}
+      <li class="muted">Keine Dokumente.</li>
+      {{end}}
+    </ul>
+    <form method="post" action="/app/docs" enctype="multipart/form-data" class="stack profile-add-form">
+      <label>Titel</label><input name="title" placeholder="Lebenslauf"/>
+      <input type="file" name="file" accept="application/pdf" required/>
+      <button type="submit">PDF hochladen</button>
+    </form>
+  </div>
+  </div>
+  {{template "footer" .}}
+</div>
+<script>
+(function(){
+  var input = document.getElementById('skills-input');
+  var box = document.getElementById('skill-chips');
+  var photoPick = document.getElementById('photo-pick');
+  var photoFile = document.getElementById('photo-file');
+  if (photoPick && photoFile) {
+    photoPick.addEventListener('change', function(){
+      if (!photoPick.files || !photoPick.files[0]) return;
+      var dt = new DataTransfer();
+      dt.items.add(photoPick.files[0]);
+      photoFile.files = dt.files;
+      document.getElementById('photo-upload').requestSubmit();
+    });
+  }
+  var delBtn = document.getElementById('photo-delete-btn');
+  if (delBtn) {
+    delBtn.addEventListener('click', function(){
+      if (confirm('Foto löschen?')) document.getElementById('photo-delete').requestSubmit();
+    });
+  }
+  function render(){
+    if (!box || !input) return;
+    box.innerHTML = '';
+    (input.value||'').split(',').map(function(s){return s.trim();}).filter(Boolean).forEach(function(s){
+      var el = document.createElement('span'); el.className='chip'; el.textContent=s; box.appendChild(el);
+    });
+  }
+  if (input) { input.addEventListener('input', render); render(); }
+})();
+</script>
+</body>
+</html>
+{{end}}

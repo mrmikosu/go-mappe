@@ -1,0 +1,144 @@
+{{define "public_mappe.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="robots" content="noindex,nofollow,noarchive"/>
+  <title>{{.Snap.FirstName}} {{.Snap.LastName}} · Bewerbungsmappe</title>
+  <link rel="stylesheet" href="/static/css/app.css"/>
+</head>
+<body class="mappe-dark">
+  <header class="mappe-topbar no-print">
+    <a class="mappe-brand" href="#start">{{slice .Snap.FirstName 0 1}}{{slice .Snap.LastName 0 1}}<span>.</span></a>
+    <nav aria-label="Inhalt">
+      {{if .Snap.ShortBio}}<a href="#profil">Profil</a>{{end}}
+      {{if .Snap.Skills}}<a href="#kompetenzen">Kompetenzen</a>{{end}}
+      {{if .Snap.Careers}}<a href="#weg">Werdegang</a>{{end}}
+      {{if .Snap.Documents}}<a href="#dokumente">Dokumente</a>{{end}}
+      <a href="#kontakt">Kontakt</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="mappe-hero" id="start">
+      <div class="mappe-hero-grid{{if not .Snap.HasPhoto}} single{{end}}">
+        <div>
+          <p class="eyebrow">Bewerbungsmappe{{if .Snap.City}} · {{.Snap.City}}{{end}}</p>
+          <h1>{{.Snap.FirstName}}<br/><em>{{.Snap.LastName}}</em><span class="dot">.</span></h1>
+          {{if .Snap.Headline}}<p class="mappe-lead">{{.Snap.Headline}}</p>{{end}}
+          {{if .Snap.ClaimQuote}}<p class="mappe-intro">{{.Snap.ClaimQuote}}</p>{{end}}
+          <div class="mappe-actions no-print">
+            {{if .Snap.Documents}}<a class="mappe-btn primary" href="#dokumente">Unterlagen</a>{{end}}
+            <a class="mappe-btn secondary" href="#kontakt">Kontakt ↓</a>
+            <button class="mappe-btn secondary" type="button" onclick="window.print()">Drucken</button>
+          </div>
+        </div>
+        {{if .Snap.HasPhoto}}
+        <div class="mappe-hero-art">
+          <img class="mappe-photo" src="/m/{{.Token}}/photo" alt="{{.Snap.FirstName}} {{.Snap.LastName}}"/>
+        </div>
+        {{end}}
+      </div>
+      <div class="mappe-hero-foot">
+        <span>{{if .Snap.City}}{{.Snap.City}}{{else}}{{.Snap.FirstName}} {{.Snap.LastName}}{{end}}</span>
+        <span>{{if .Snap.Headline}}{{.Snap.Headline}}{{else}}Digitale Bewerbungsmappe{{end}}</span>
+        <span>{{year}}</span>
+      </div>
+    </section>
+
+    {{if .Snap.ShortBio}}
+    <section class="mappe-section" id="profil">
+      <div class="section-no">01 · Profil</div>
+      <div class="section-content">
+        <p class="eyebrow dark-eyebrow">Über mich</p>
+        <h2>Profil &amp; <em>Ausrichtung</em></h2>
+        <div class="bodycopy">{{.Snap.ShortBio}}</div>
+        {{if .Snap.ClaimQuote}}<blockquote class="mappe-quote">„{{.Snap.ClaimQuote}}“</blockquote>{{end}}
+      </div>
+    </section>
+    {{end}}
+
+    {{if .Snap.Skills}}
+    <section class="mappe-section" id="kompetenzen">
+      <div class="section-no">02 · Kompetenzen</div>
+      <div class="section-content">
+        <p class="eyebrow dark-eyebrow">Schwerpunkte</p>
+        <h2>Kompetenzen</h2>
+        <div class="chip-row">
+          {{range .Snap.Skills}}<span class="skill-chip">{{.}}</span>{{end}}
+        </div>
+      </div>
+    </section>
+    {{end}}
+
+    {{if .Snap.Careers}}
+    <section class="mappe-section" id="weg">
+      <div class="section-no">03 · Werdegang</div>
+      <div class="section-content">
+        <p class="eyebrow dark-eyebrow">Stationen</p>
+        <h2>Beruflicher <em>Werdegang</em></h2>
+        <div class="timeline">
+          {{range .Snap.Careers}}
+          <article class="entry">
+            <time>{{.StartDate}} — {{.EndDate}}</time>
+            <div>
+              <h3>{{.Title}}</h3>
+              {{if .Org}}<p class="role">{{.Org}}</p>{{end}}
+              {{if .Description}}<p>{{.Description}}</p>{{end}}
+            </div>
+          </article>
+          {{end}}
+        </div>
+      </div>
+    </section>
+    {{end}}
+
+    {{if .Snap.Documents}}
+    <section class="mappe-section" id="dokumente">
+      <div class="section-no">04 · Unterlagen</div>
+      <div class="section-content">
+        <p class="eyebrow dark-eyebrow">Dokumente</p>
+        <h2>Bewerbungsunterlagen</h2>
+        <div class="mappe-actions">
+          {{range .Snap.Documents}}
+          <a class="mappe-btn primary" href="/m/{{$.Token}}/doc/{{.ID}}" target="_blank" rel="noopener">{{.Title}}</a>
+          {{end}}
+        </div>
+      </div>
+    </section>
+    {{end}}
+
+    <section class="mappe-contact" id="kontakt">
+      <p class="eyebrow">Kontakt</p>
+      <h2>Direkter Austausch<span class="dot">.</span></h2>
+      <p><a class="mail" href="mailto:{{.Snap.Email}}">{{.Snap.Email}}</a></p>
+      {{if .Snap.Phone}}<p style="margin-top:1rem"><a class="phone-link" href="tel:{{.Snap.Phone}}">{{.Snap.Phone}}</a></p>{{end}}
+      <div class="network-links">
+        {{if .Snap.LinkedInURL}}
+        <a class="network-link" href="{{.Snap.LinkedInURL}}" target="_blank" rel="noopener">
+          <span class="network-mark">in</span>
+          <span><strong>LinkedIn</strong><small>Profil öffnen</small></span>
+        </a>
+        {{end}}
+        {{if .Snap.WebsiteURL}}
+        <a class="network-link" href="{{.Snap.WebsiteURL}}" target="_blank" rel="noopener">
+          <span class="network-mark">www</span>
+          <span><strong>Website</strong><small>Externer Link</small></span>
+        </a>
+        {{end}}
+      </div>
+      <div class="contact-bottom">
+        <span>{{.Snap.FirstName}} {{.Snap.LastName}}</span>
+        {{if .Snap.City}}<span>{{.Snap.City}}</span>{{end}}
+      </div>
+    </section>
+  </main>
+
+  <footer class="mappe-footer">
+    <span>{{.Snap.FirstName}} {{.Snap.LastName}} · Dark</span>
+    <span>Design, App &amp; Website von Michael Wollgramm</span>
+  </footer>
+</body>
+</html>
+{{end}}

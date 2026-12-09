@@ -1,0 +1,31 @@
+{{define "legal.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>{{.Title}} · Mappenwerk</title>
+  <link rel="stylesheet" href="/static/css/app.css"/>
+</head>
+<body>
+<div class="wrap">
+  <p><a href="/">← Start</a></p>
+  <h1>{{.Title}}</h1>
+  {{if eq .Kind "impressum"}}
+  <div class="card">
+    <p><strong>Mappenwerk</strong></p>
+    <p>Michael Wollgramm<br/>Krokusstrasse 86<br/>12357 Berlin<br/>Deutschland</p>
+    <p>E-Mail: <a href="mailto:bewerbung@wollgramm.de">bewerbung@wollgramm.de</a><br/>Telefon: 030-66623236</p>
+    <p class="muted"><a href="/datenschutz">Zur Datenschutzerklärung</a></p>
+  </div>
+  {{else}}
+  <div class="card">
+    <p>Diese App speichert Profildaten, Medien und Nutzungsstatistiken (QR-Scans, Verweildauer) lokal in einer SQLite-Datenbank auf dem Server.</p>
+    <p>Öffentliche Mappe-Links sind token-geschützt. Es werden keine Tracking-Cookies von Drittanbietern gesetzt.</p>
+    <p>Verantwortlich: Michael Wollgramm — siehe <a href="/impressum">Impressum</a>.</p>
+  </div>
+  {{end}}
+</div>
+</body>
+</html>
+{{end}}

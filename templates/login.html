@@ -1,0 +1,30 @@
+{{define "login.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Login · Mappenwerk Go</title>
+  <link rel="stylesheet" href="/static/css/app.css"/>
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body>
+  <div class="wrap login-box">
+    <p class="row" style="justify-content:flex-end"><button type="button" class="icon-btn" data-theme-toggle>Hell</button></p>
+    <h1><span class="brand-mark" style="display:inline-grid;margin-right:.4rem;vertical-align:middle">M</span>Mappenwerk<span style="color:var(--accent)">.</span></h1>
+    <p class="lead">Digitale Bewerbungsmappe – anmelden und Mappe veröffentlichen.</p>
+    {{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+    {{if .Error}}<div class="error">{{.Error}}</div>{{end}}
+    <div class="card">
+      <form method="post" action="/login">
+        <label>E-Mail</label>
+        <input type="email" name="email" required value="{{.Email}}" autocomplete="username"/>
+        <label>Passwort</label>
+        <input type="password" name="password" required autocomplete="current-password"/>
+        <p style="margin-top:1rem"><button type="submit">Anmelden</button></p>
+      </form>
+    </div>
+  </div>
+</body>
+</html>
+{{end}}

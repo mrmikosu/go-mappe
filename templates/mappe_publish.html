@@ -1,0 +1,193 @@
+{{define "mappe_publish.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  {{template "head" .}}
+  <title>Veröffentlichen · Mappenwerk</title>
+</head>
+<body>
+<div class="app-shell">
+  {{template "nav" .}}
+  <div class="wrap">
+  {{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+  <header class="page-header">
+    <p class="page-eyebrow">Mappe</p>
+    <h1>Veröffentlichungseinstellungen</h1>
+    <p class="page-desc">Vorlage, Sektionen und Live-Vorschau — dann veröffentlichen.</p>
+  </header>
+  {{if .PublicURL}}
+  <div class="card"><p class="muted">Live-Link</p><div class="live-box">{{.PublicURL}}</div>
+    <p class="row" style="margin-top:.5rem"><button type="button" class="secondary" data-copy="{{.PublicURL}}">Kopieren</button></p>
+  </div>
+  {{end}}
+
+  <div class="publish-layout">
+    <div>
+      <form id="publish-form" method="post" action="/app/mappe/settings" class="card">
+        <h2>Vorlage</h2>
+        <input type="hidden" name="template" id="template-value" value="{{.Profile.PublishTemplate}}"/>
+        <div class="template-grid" id="template-grid" role="radiogroup" aria-label="Mappe-Vorlage">
+          {{range .Templates}}
+          <button type="button"
+            class="template-card {{if eq $.Profile.PublishTemplate .}}is-selected{{end}}"
+            data-template="{{.}}"
+            role="radio"
+            aria-checked="{{if eq $.Profile.PublishTemplate .}}true{{else}}false{{end}}">
+            <strong>{{index $.TemplateLabels .}}</strong>
+            <span>{{index $.TemplateHints .}}</span>
+          </button>
+          {{end}}
+        </div>
+
+        <h2 style="margin-top:1.5rem">Sektionen</h2>
+        <div id="section-list">
+          {{range $i, $s := .Sections}}
+          <div class="section-row" data-id="{{$s.ID}}">
+            <input type="hidden" name="section_id" value="{{$s.ID}}"/>
+            <button type="button" class="secondary sec-up" title="Nach oben">↑</button>
+            <button type="button" class="secondary sec-down" title="Nach unten">↓</button>
+            <label class="grow">
+              <input type="checkbox" name="en_{{$s.ID}}" value="1" {{if $s.Enabled}}checked{{end}}/>
+              {{index $.SectionLabels $s.ID}}
+            </label>
+          </div>
+          {{end}}
+        </div>
+
+        <label style="margin-top:1rem"><input type="checkbox" name="video_crt" value="1" {{if .Profile.PublishVideoCRT}}checked{{end}}/> Video mit CRT-Look</label>
+        <p class="row" style="margin-top:1rem">
+          <button type="submit">Einstellungen speichern</button>
+        </p>
+      </form>
+
+      <div class="card">
+        <h2>Dokumente</h2>
+        <ul>
+          {{range .Docs}}
+          <li class="row" style="justify-content:space-between;margin-bottom:.5rem">
+            <form method="post" action="/app/docs/rename" class="row" style="flex:1">
+              <input type="hidden" name="id" value="{{.ID}}"/>
+              <input name="title" value="{{.Title}}"/>
+              <button type="submit" class="secondary">OK</button>
+            </form>
+          </li>
+          {{else}}
+          <li class="muted">Keine PDFs — unter Profil hochladen.</li>
+          {{end}}
+        </ul>
+        <p><a href="/app/profil">Zum Profil →</a></p>
+      </div>
+
+      <div class="card row">
+        <form method="post" action="/app/mappe/publish"><button type="submit">Veröffentlichen / aktualisieren</button></form>
+        <form method="post" action="/app/mappe/rotate" onsubmit="return confirm('Alten Link ungültig machen?');">
+          <button type="submit" class="secondary">Token rotieren</button>
+        </form>
+      </div>
+    </div>
+
+    <aside class="preview-pane card">
+      <h2>Live-Vorschau</h2>
+      <div class="preview-toolbar">
+        <button type="button" class="secondary" id="prev-desktop">Desktop</button>
+        <button type="button" class="secondary" id="prev-mobile">Mobil</button>
+        <button type="button" class="secondary" id="prev-refresh">Aktualisieren</button>
+        <button type="button" class="secondary" id="prev-tab">Neuer Tab</button>
+      </div>
+      <div class="preview-frame-wrap" id="preview-wrap">
+        <iframe id="preview-frame" title="Mappe-Vorschau" sandbox="allow-scripts allow-same-origin"></iframe>
+      </div>
+    </aside>
+  </div>
+  </div>
+  {{template "footer" .}}
+</div>
+<script>
+(function(){
+  var form = document.getElementById('publish-form');
+  var frame = document.getElementById('preview-frame');
+  var wrap = document.getElementById('preview-wrap');
+  var list = document.getElementById('section-list');
+  var tmplInput = document.getElementById('template-value');
+  var cards = document.querySelectorAll('#template-grid .template-card');
+  var previewBusy = false;
+  var previewQueued = false;
+
+  function selectTemplate(id){
+    if (!id) return;
+    tmplInput.value = id;
+    cards.forEach(function(card){
+      var on = card.getAttribute('data-template') === id;
+      card.classList.toggle('is-selected', on);
+      card.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+  }
+
+  function refresh(){
+    if (previewBusy) { previewQueued = true; return; }
+    previewBusy = true;
+    // Use urlencoded body — Go's multipart FormData parsing was ignoring fields here.
+    var body = new URLSearchParams(new FormData(form));
+    fetch('/app/mappe/preview', {
+      method: 'POST',
+      body: body,
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }
+    })
+      .then(function(r){
+        if (!r.ok) throw new Error('preview ' + r.status);
+        return r.text();
+      })
+      .then(function(html){
+        frame.srcdoc = html;
+      })
+      .catch(function(err){
+        frame.srcdoc = '<!DOCTYPE html><html><body style="font:14px system-ui;padding:24px;color:#b00">Vorschau fehlgeschlagen: '
+          + String(err && err.message || err) + '</body></html>';
+      })
+      .finally(function(){
+        previewBusy = false;
+        if (previewQueued) { previewQueued = false; refresh(); }
+      });
+  }
+
+  form.addEventListener('change', refresh);
+  document.getElementById('prev-refresh').onclick = refresh;
+  document.getElementById('prev-desktop').onclick = function(){ wrap.classList.remove('is-mobile'); };
+  document.getElementById('prev-mobile').onclick = function(){ wrap.classList.add('is-mobile'); };
+  document.getElementById('prev-tab').onclick = function(){
+    var w = window.open('', '_blank');
+    if (w) {
+      w.document.open();
+      w.document.write(frame.srcdoc || '<p>Vorschau laden…</p>');
+      w.document.close();
+    }
+  };
+
+  cards.forEach(function(card){
+    card.addEventListener('click', function(){
+      selectTemplate(card.getAttribute('data-template'));
+      refresh();
+    });
+  });
+  // Ensure hidden field matches highlighted card on load.
+  var initial = document.querySelector('#template-grid .template-card.is-selected');
+  if (initial) selectTemplate(initial.getAttribute('data-template'));
+  else if (cards[0]) selectTemplate(cards[0].getAttribute('data-template'));
+
+  list.addEventListener('click', function(e){
+    var row = e.target.closest('.section-row');
+    if (!row) return;
+    if (e.target.classList.contains('sec-up') && row.previousElementSibling) {
+      list.insertBefore(row, row.previousElementSibling); refresh();
+    }
+    if (e.target.classList.contains('sec-down') && row.nextElementSibling) {
+      list.insertBefore(row.nextElementSibling, row); refresh();
+    }
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>
+{{end}}

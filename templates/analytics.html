@@ -1,0 +1,209 @@
+{{define "analytics.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  {{template "head" .}}
+  <title>Analytics · Mappenwerk</title>
+</head>
+<body>
+<div class="app-shell">
+  {{template "nav" .}}
+  <div class="wrap">
+  <header class="page-header page-header-row">
+    <div>
+      <p class="page-eyebrow">Analytics</p>
+      <h1>Scans, Besuche &amp; Unterlagen</h1>
+      <p class="page-desc">Sehen Sie auf einen Blick, welche Druckkarte gescannt wurde, wie lange Recruiter gelesen haben und welche PDFs geöffnet wurden.</p>
+    </div>
+    <div class="page-actions analytics-exports">
+      <details class="export-menu">
+        <summary class="btn secondary">CSV exportieren</summary>
+        <div class="export-menu-panel">
+          <a href="{{.ExportQR}}">QR-Übersicht</a>
+          <a href="{{.ExportSessions}}">Besuche / Sessions</a>
+          <a href="{{.ExportEvents}}">Scans &amp; PDF-Events</a>
+        </div>
+      </details>
+      <a class="text-link" href="/app/qr">Zur QR-Verwaltung →</a>
+    </div>
+  </header>
+
+  <form class="analytics-filters card" method="get" action="/app/analytics">
+    <div class="filter-ranges" role="group" aria-label="Zeitraum">
+      <a class="chip-link{{if eq .Range "7"}} is-active{{end}}" href="/app/analytics?range=7{{if gt .QRFilter 0}}&amp;qr={{.QRFilter}}{{end}}">7 Tage</a>
+      <a class="chip-link{{if eq .Range "30"}} is-active{{end}}" href="/app/analytics?range=30{{if gt .QRFilter 0}}&amp;qr={{.QRFilter}}{{end}}">30 Tage</a>
+      <a class="chip-link{{if eq .Range "90"}} is-active{{end}}" href="/app/analytics?range=90{{if gt .QRFilter 0}}&amp;qr={{.QRFilter}}{{end}}">90 Tage</a>
+      <a class="chip-link{{if eq .Range "all"}} is-active{{end}}" href="/app/analytics?range=all{{if gt .QRFilter 0}}&amp;qr={{.QRFilter}}{{end}}">Alle</a>
+    </div>
+    <div class="filter-qr">
+      <input type="hidden" name="range" value="{{.Range}}">
+      <label for="qr-filter">QR-Code</label>
+      <select id="qr-filter" name="qr" onchange="this.form.submit()">
+        <option value="">Alle QR-Codes</option>
+        {{range .FilterQRs}}
+        <option value="{{.ID}}"{{if eq $.QRFilter .ID}} selected{{end}}>{{.Label}}</option>
+        {{end}}
+      </select>
+      <noscript><button type="submit" class="btn secondary">Filtern</button></noscript>
+    </div>
+  </form>
+
+  <div class="kpi-grid-6">
+    <div class="card kpi">
+      <p class="label-meta">QR-Scans</p>
+      <p class="stat">{{.Bundle.TotalScans}}</p>
+    </div>
+    <div class="card kpi">
+      <p class="label-meta">Mappe-Besuche</p>
+      <p class="stat">{{.Bundle.SessionCount}}</p>
+    </div>
+    <div class="card kpi">
+      <p class="label-meta">Unique Visitors</p>
+      <p class="stat">{{.Bundle.UniqueVisitors}}</p>
+    </div>
+    <div class="card kpi">
+      <p class="label-meta">Ø Verweildauer</p>
+      <p class="stat" style="font-size:1.35rem">{{.AvgDwell}}</p>
+    </div>
+    <div class="card kpi">
+      <p class="label-meta">Median Verweildauer</p>
+      <p class="stat" style="font-size:1.35rem">{{.MedianDwell}}</p>
+    </div>
+    <div class="card kpi">
+      <p class="label-meta">PDF-Aufrufe</p>
+      <p class="stat">{{.DocClicks}}</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:1.25rem">
+    <div class="card-head">
+      <div>
+        <h2>Tagesverlauf</h2>
+        <p class="muted">Scans, Besuche und PDF-Aufrufe pro Tag im gewählten Zeitraum (Höhe relativ zum Maximum).</p>
+      </div>
+      <div class="trend-legend" aria-hidden="true">
+        <span><i class="swatch scan"></i> Scans</span>
+        <span><i class="swatch session"></i> Besuche</span>
+        <span><i class="swatch doc"></i> PDFs</span>
+      </div>
+    </div>
+    {{if .Daily}}
+    <div class="trend-chart" role="img" aria-label="Tagesverlauf">
+      {{range .Daily}}
+      <div class="trend-day" title="{{.Date}}: {{.Scans}} Scans, {{.Sessions}} Besuche, {{.DocClicks}} PDFs">
+        <div class="trend-bars">
+          <span class="trend-bar scan" style="height:{{.ScanPct}}%"></span>
+          <span class="trend-bar session" style="height:{{.SessionPct}}%"></span>
+          <span class="trend-bar doc" style="height:{{.DocClickPct}}%"></span>
+        </div>
+        <span class="trend-label">{{.Label}}</span>
+      </div>
+      {{end}}
+    </div>
+    {{else}}
+    <p class="muted">Noch keine Tagesdaten im Zeitraum.</p>
+    {{end}}
+  </div>
+
+  <div class="card" style="margin-top:1.25rem">
+    <div class="card-head">
+      <div>
+        <h2>Nach Druckkarten-QR &amp; Empfänger</h2>
+        <p class="muted">Engagement = Scans×1 + Besuche×2 + PDF-Klicks×3. Empfänger unter QR-Verwaltung pflegen.</p>
+      </div>
+    </div>
+    {{if .QRRows}}
+    <ul class="analytics-list">
+      {{range .QRRows}}
+      <li class="analytics-row">
+        <div class="analytics-main">
+          <div class="analytics-title-row">
+            <strong>{{.DisplayName}}</strong>
+            {{if .CopyCode}}<span class="mono-badge">{{.CopyCode}}</span>{{end}}
+            {{if .IsPaused}}<span class="status-pill danger">Pausiert</span>{{end}}
+            <span class="engagement-badge" title="Engagement-Score">Score {{.EngagementScore}}</span>
+          </div>
+          <p class="muted tiny">{{.Subtitle}}</p>
+        </div>
+        <div class="analytics-meta">
+          <span class="accent-meta">{{.ScanCount}} Scans · {{.SessionCount}} Besuche · Ø {{.AvgDwellFmt}}{{if gt .DocClicks 0}} · {{.DocClicks}} PDF{{end}}</span>
+          <a href="/app/analytics?range={{$.Range}}&amp;qr={{.ID}}" class="text-link subtle">Nur dieser QR</a>
+          <a href="/app/qr" class="text-link subtle">Bearbeiten</a>
+        </div>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="muted">Noch keine QR-Daten vorhanden. <a href="/app/kurzinfos">Druckkarten-Serie anlegen →</a></p>
+    {{end}}
+  </div>
+
+  <div class="card" style="margin-top:1.25rem">
+    <div class="card-head">
+      <div>
+        <h2>Aktivität</h2>
+        <p class="muted">Letzte Scans, Mappe-Besuche und PDF-Interaktionen im Filterfenster.</p>
+      </div>
+    </div>
+    {{if .Feed}}
+    <ul class="activity-feed">
+      {{range .Feed}}
+      <li class="activity-item">
+        <span class="feed-badge {{.KindClass}}">{{.Label}}</span>
+        <div class="activity-body">
+          <strong>{{.QRLabel}}</strong>
+          <span class="muted tiny">{{.Detail}}</span>
+        </div>
+        <time class="activity-time tabular" datetime="{{.OccurredAt.Format "2006-01-02T15:04:05Z07:00"}}">{{.TimeFmt}}</time>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="muted">Noch keine Aktivität im gewählten Zeitraum.</p>
+    {{end}}
+  </div>
+
+  <div class="grid grid-2 analytics-split">
+    <div class="card">
+      <h2>Geöffnete PDF-Unterlagen</h2>
+      <p class="muted">Inline-Vorschauen und direkte Downloads auf Ihrer öffentlichen Mappe.</p>
+      {{if .Bundle.DocStats}}
+      <ul class="analytics-list compact">
+        {{range .Bundle.DocStats}}
+        <li class="analytics-row">
+          <strong>{{.DocTitle}}</strong>
+          <span class="muted tiny tabular">{{.Views}} Vorschau · {{.Downloads}} Download · <strong>{{.Total}} gesamt</strong></span>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="muted">Noch keine Dokument-Aufrufe protokolliert.</p>
+      {{end}}
+    </div>
+
+    <div class="card">
+      <h2>Gerätetypen bei QR-Scans</h2>
+      <p class="muted">Erkannt aus dem Browser beim Öffnen des QR-Links.</p>
+      {{if .Devices}}
+      <ul class="device-list">
+        {{range .Devices}}
+        <li>
+          <div class="device-label">
+            <span>{{.Label}}</span>
+            <span class="muted tabular">{{.Count}} ({{.Pct}}%)</span>
+          </div>
+          <div class="progress"><span style="width:{{.Pct}}%"></span></div>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="muted">Noch keine Scans ausgewertet.</p>
+      {{end}}
+    </div>
+  </div>
+  </div>
+  {{template "footer" .}}
+</div>
+</body>
+</html>
+{{end}}

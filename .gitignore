@@ -1,0 +1,7 @@
+/data/
+*.db
+*.db-*
+/mappenwerk
+/mappenwerk-go
+
+.DS_Store

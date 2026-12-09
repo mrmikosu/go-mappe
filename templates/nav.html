@@ -1,0 +1,85 @@
+{{define "nav"}}
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="brand" href="/app"><span class="brand-mark">M</span>Mappenwerk<span>.</span></a>
+    <nav class="nav-links" aria-label="Hauptnavigation">
+      <a href="/app" class="{{if eq .Path "/app"}}is-active{{end}}">Übersicht</a>
+      <a href="/app/profil" class="{{if hasPrefix .Path "/app/profil"}}is-active{{end}}">Profil</a>
+      <a href="/app/mappe" class="{{if hasPrefix .Path "/app/mappe"}}is-active{{end}}">Mappe</a>
+      <a href="/app/kurzinfos" class="{{if hasPrefix .Path "/app/kurzinfos"}}is-active{{end}}">Druckkarten</a>
+      <a href="/app/qr" class="{{if hasPrefix .Path "/app/qr"}}is-active{{end}}">QR</a>
+      <a href="/app/analytics" class="{{if hasPrefix .Path "/app/analytics"}}is-active{{end}}">Analytics</a>
+      <a href="/app/settings" class="{{if hasPrefix .Path "/app/settings"}}is-active{{end}}">Einstellungen</a>
+    </nav>
+    <div class="header-actions">
+      <button type="button" class="icon-btn" data-theme-toggle>Hell</button>
+      <form method="post" action="/logout" style="display:inline">
+        <button type="submit" class="icon-btn">Abmelden</button>
+      </form>
+      <button type="button" class="icon-btn nav-burger" data-nav-toggle aria-label="Menü">☰</button>
+    </div>
+  </div>
+</header>
+<nav class="mobile-nav" aria-label="Mobilnavigation">
+  <a href="/app">Übersicht</a>
+  <a href="/app/profil">Profil</a>
+  <a href="/app/mappe">Mappe</a>
+  <a href="/app/kurzinfos">Druckkarten</a>
+  <a href="/app/qr">QR</a>
+  <a href="/app/analytics">Analytics</a>
+  <a href="/app/settings">Einstellungen</a>
+</nav>
+{{end}}
+{{define "footer"}}
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    <span>Design, App &amp; Website von Michael Wollgramm</span>
+    <span>
+      <a href="/impressum" data-legal-open="impressum">Impressum</a>
+      ·
+      <a href="/datenschutz" data-legal-open="datenschutz">Datenschutz</a>
+    </span>
+  </div>
+</footer>
+{{template "legal-overlay" .}}
+{{end}}
+{{define "legal-overlay"}}
+<div
+  id="legal-overlay"
+  class="legal-overlay"
+  hidden
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="legal-overlay-title"
+>
+  <div class="legal-overlay-backdrop" data-legal-close tabindex="-1"></div>
+  <div class="legal-overlay-panel">
+    <div class="legal-overlay-head">
+      <h2 id="legal-overlay-title">Impressum</h2>
+      <button type="button" class="icon-btn legal-overlay-close" data-legal-close aria-label="Schließen">✕</button>
+    </div>
+    <div class="legal-overlay-body">
+      <div data-legal-panel="impressum">
+        <p><strong>Mappenwerk</strong></p>
+        <p>Michael Wollgramm<br/>Krokusstrasse 86<br/>12357 Berlin<br/>Deutschland</p>
+        <p>E-Mail: <a href="mailto:bewerbung@wollgramm.de">bewerbung@wollgramm.de</a><br/>Telefon: 030-66623236</p>
+        <p class="muted"><a href="/datenschutz" data-legal-open="datenschutz">Zur Datenschutzerklärung</a></p>
+      </div>
+      <div data-legal-panel="datenschutz" hidden>
+        <p>Diese App speichert Profildaten, Medien und Nutzungsstatistiken (QR-Scans, Verweildauer) lokal in einer SQLite-Datenbank auf dem Server.</p>
+        <p>Öffentliche Mappe-Links sind token-geschützt. Es werden keine Tracking-Cookies von Drittanbietern gesetzt.</p>
+        <p>Verantwortlich: Michael Wollgramm — siehe <a href="/impressum" data-legal-open="impressum">Impressum</a>.</p>
+      </div>
+    </div>
+    <div class="legal-overlay-foot">
+      <button type="button" class="btn secondary" data-legal-close>Schließen</button>
+    </div>
+  </div>
+</div>
+{{end}}
+{{define "head"}}
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <link rel="stylesheet" href="/static/css/app.css"/>
+  <script src="/static/js/app.js" defer></script>
+{{end}}

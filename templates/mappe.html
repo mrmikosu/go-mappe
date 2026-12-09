@@ -1,0 +1,45 @@
+{{define "mappe.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  {{template "head" .}}
+  <title>Mappe · Mappenwerk</title>
+</head>
+<body>
+<div class="app-shell">
+  {{template "nav" .}}
+  <div class="wrap">
+  {{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+  <header class="page-header">
+    <p class="page-eyebrow">Mappe</p>
+    <h1>Bewerbungsmappe</h1>
+    <p class="page-desc">Status, Live-Link und Veröffentlichung.</p>
+  </header>
+  {{if .Stale}}
+  <div class="banner warn">Profil neuer als die veröffentlichte Mappe — bitte aktualisieren.</div>
+  {{end}}
+  <div class="card">
+    {{if .PublicURL}}
+      <p class="muted">Live-Link · Vorlage {{.TemplateLabel}}</p>
+      <div class="live-box">{{.PublicURL}}</div>
+      <p class="muted">Veröffentlicht: {{.Pub.PublishedAt.Format "02.01.2006 15:04"}}</p>
+      <div class="row" style="margin-top:1rem">
+        <button type="button" class="secondary" data-copy="{{.PublicURL}}">Kopieren</button>
+        <a class="btn" href="/app/mappe/veroeffentlichen">Einstellungen &amp; Vorschau</a>
+        <a class="btn secondary" href="{{.PublicURL}}" target="_blank" rel="noopener">Öffnen</a>
+        <form method="post" action="/app/mappe/publish"><button type="submit" class="secondary">Schnell aktualisieren</button></form>
+        <form method="post" action="/app/mappe/rotate" onsubmit="return confirm('Alten Mappe-Link ungültig machen?');">
+          <button type="submit" class="secondary">Token rotieren</button>
+        </form>
+      </div>
+    {{else}}
+      <p class="muted">Noch kein öffentlicher Link.</p>
+      <p><a class="btn" href="/app/mappe/veroeffentlichen">Jetzt veröffentlichen</a></p>
+    {{end}}
+  </div>
+  </div>
+  {{template "footer" .}}
+</div>
+</body>
+</html>
+{{end}}

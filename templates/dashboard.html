@@ -1,0 +1,81 @@
+{{define "dashboard.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  {{template "head" .}}
+  <title>Übersicht · Mappenwerk</title>
+</head>
+<body>
+<div class="app-shell">
+  {{template "nav" .}}
+  <div class="wrap">
+  {{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+  {{if .NeedsOnboarding}}
+  <div class="card">
+    <p class="page-eyebrow">Willkommen</p>
+    <h2>Erste Schritte</h2>
+    <p class="muted">Profil → Mappe veröffentlichen → Druckkarten → QR zuordnen → Analytics.</p>
+    <form method="post" action="/app/settings/onboarding">
+      <input type="hidden" name="action" value="complete"/>
+      <button type="submit">Onboarding abschließen</button>
+    </form>
+  </div>
+  {{end}}
+
+  <header class="page-header">
+    <p class="page-eyebrow">Übersicht</p>
+    <h1>Hallo, {{.Profile.FirstName}}</h1>
+    <p class="page-desc">Ihr zentraler Einstieg für Bewerbungsmappe, Druckkarten und Auswertungen.</p>
+  </header>
+
+  {{if .Stale}}
+  <div class="banner warn">Profil wurde nach der letzten Veröffentlichung geändert. Mappe aktualisieren, damit die Live-URL den aktuellen Stand zeigt.</div>
+  {{end}}
+
+  <div class="card">
+    <h2>Live-Link</h2>
+    {{if .PublicURL}}
+      <div class="live-box">{{.PublicURL}}</div>
+      <p class="row" style="margin-top:.75rem">
+        <button type="button" class="secondary" data-copy="{{.PublicURL}}">Kopieren</button>
+        <a class="btn secondary" href="{{.PublicURL}}" target="_blank" rel="noopener">Öffnen</a>
+        <a class="btn" href="/app/mappe/veroeffentlichen">Einstellungen</a>
+        <a class="btn secondary" href="/app/kurzinfos">Druckkarten</a>
+      </p>
+      <p class="muted">Veröffentlicht: {{.Pub.PublishedAt.Format "02.01.2006 15:04"}}</p>
+    {{else}}
+      <p class="muted">Noch kein öffentlicher Link.</p>
+      <p><a class="btn" href="/app/mappe/veroeffentlichen">Jetzt veröffentlichen</a></p>
+    {{end}}
+  </div>
+
+  <div class="kpi-grid" style="margin:1rem 0">
+    <div class="card kpi"><p class="label-meta">QR-Scans</p><p class="stat">{{.Scans}}</p></div>
+    <div class="card kpi"><p class="label-meta">Mappe-Besuche</p><p class="stat">{{.Sessions}}</p></div>
+    <div class="card kpi"><p class="label-meta">PDF-Aufrufe</p><p class="stat">{{.DocClicks}}</p></div>
+    <div class="card kpi"><p class="label-meta">Karten verteilt</p><p class="stat">{{.AssignedQR}}/{{.QRCount}}</p></div>
+  </div>
+
+  <div class="card">
+    <h2>Checkliste · {{.DoneSteps}}/4</h2>
+    <ul class="check-list">
+      {{range .Steps}}
+      <li>
+        <div class="row" style="flex:1">
+          <span class="check-mark {{if .Done}}on{{end}}">{{if .Done}}✓{{else}}•{{end}}</span>
+          <div>
+            <strong>{{.Label}}</strong>
+            <div class="muted">{{.Detail}}</div>
+          </div>
+        </div>
+        <a class="btn secondary" href="{{.Href}}">{{.CTA}}</a>
+      </li>
+      {{end}}
+    </ul>
+  </div>
+  </div>
+  {{template "footer" .}}
+</div>
+</body>
+</html>
+{{end}}

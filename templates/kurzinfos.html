@@ -1,0 +1,215 @@
+{{define "kurzinfos.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  {{template "head" .}}
+  <title>Druckkarten · Mappenwerk</title>
+</head>
+<body>
+<div class="app-shell">
+  {{template "nav" .}}
+  <div class="wrap">
+  {{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+  <header class="page-header">
+    <p class="page-eyebrow">Druckkarten</p>
+    <h1>Serien mit QR</h1>
+    <p class="page-desc">Vorschau aus dem Profil, dann PDF + individuelle QR-Codes erzeugen.</p>
+  </header>
+  {{if not .Pub}}
+  <div class="error">Zuerst die Mappe veröffentlichen, damit QR-Codes auf eine gültige Mappe zeigen. <a href="/app/mappe/veroeffentlichen">Zur Mappe</a></div>
+  {{end}}
+
+  <div class="publish-layout">
+    <div>
+      <div class="card">
+        <h2>Neue Serie</h2>
+        <form id="kurz-form" method="post" action="/app/kurzinfos" class="stack">
+          <label>Titel</label><input name="title" value="Druckkarten" required/>
+          <div class="grid grid-2">
+            <div><label>Format</label>
+              <select name="print_size" id="print_size">
+                <option value="business">Visitenkarte</option>
+                <option value="a6" selected>A6</option>
+                <option value="a5">A5</option>
+              </select>
+            </div>
+            <div><label>Layout</label>
+              <select name="print_layout" id="print_layout">
+                <option value="a4_sheet" selected>A4-Bogen</option>
+                <option value="single">Einzelseiten</option>
+              </select>
+            </div>
+            <div><label>Anzahl (1–50)</label><input type="number" name="quantity" value="4" min="1" max="50"/></div>
+          </div>
+
+          <fieldset class="mode-fieldset">
+            <legend>Drucker</legend>
+            <div class="mode-row" role="group" aria-label="Druckmodus">
+              <button type="button" class="mode-chip is-selected" data-mode="color">Farbdrucker</button>
+              <button type="button" class="mode-chip" data-mode="bw">Schwarzweiß-Drucker</button>
+            </div>
+            <input type="hidden" name="print_mode" id="print_mode" value="color"/>
+          </fieldset>
+
+          <fieldset class="template-fieldset">
+            <legend>Vorlage <span id="template-mode-label">(Farbe)</span></legend>
+            <input type="hidden" name="template_id" id="template_id" value="color_editorial"/>
+            <div class="template-grid" id="template-grid-color" role="radiogroup" aria-label="Farb-Vorlagen">
+              {{range .ColorTemplates}}
+              <button type="button" class="template-card {{if eq .ID "color_editorial"}}is-selected{{end}}"
+                data-template="{{.ID}}" data-mode="color" role="radio"
+                aria-checked="{{if eq .ID "color_editorial"}}true{{else}}false{{end}}">
+                <strong>{{.Label}}</strong>
+                <span>{{.Hint}}</span>
+              </button>
+              {{end}}
+            </div>
+            <div class="template-grid is-hidden" id="template-grid-bw" role="radiogroup" aria-label="SW-Vorlagen" hidden>
+              {{range .BWTemplates}}
+              <button type="button" class="template-card {{if eq .ID "bw_minimal"}}is-selected{{end}}"
+                data-template="{{.ID}}" data-mode="bw" role="radio"
+                aria-checked="{{if eq .ID "bw_minimal"}}true{{else}}false{{end}}">
+                <strong>{{.Label}}</strong>
+                <span>{{.Hint}}</span>
+              </button>
+              {{end}}
+            </div>
+          </fieldset>
+
+          <label><input type="checkbox" name="show_photo" id="show_photo" value="1" checked/> Foto auf Karte</label>
+          <button type="submit" {{if not .Pub}}disabled{{end}}>Serie anlegen</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Profilvorschau (Steckbrief)</h2>
+        <p><strong>{{.Profile.FirstName}} {{.Profile.LastName}}</strong></p>
+        <p class="muted">{{.Profile.Headline}}</p>
+        {{if .Profile.MiniBio}}<p>{{.Profile.MiniBio}}</p>{{else}}<p>{{.Profile.ShortBio}}</p>{{end}}
+        <ul>
+          {{range .Facts}}<li>{{.}}</li>{{else}}<li class="muted">Keine Fakten abgeleitet.</li>{{end}}
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>Serien</h2>
+        <table class="table">
+          <tr><th>Titel</th><th>Status</th><th>Anzahl</th><th></th></tr>
+          {{range .Cards}}
+          <tr>
+            <td>{{.Title}}<div class="muted">{{.PrintSize}} · {{.PrintMode}} · {{.TemplateID}}</div></td>
+            <td>{{.Status}}</td>
+            <td>{{.Quantity}}</td>
+            <td class="row">
+              {{if eq .Status "draft"}}
+              <form method="post" action="/app/kurzinfos/generate">
+                <input type="hidden" name="id" value="{{.ID}}"/>
+                <button type="submit">PDF + QR erzeugen</button>
+              </form>
+              {{else}}
+              <a class="btn secondary" href="/app/kurzinfos/{{.ID}}/pdf" target="_blank">PDF</a>
+              <a class="btn secondary" href="/app/qr?serie={{.ID}}">QR</a>
+              {{end}}
+              <form method="post" action="/app/kurzinfos/delete" onsubmit="return confirm('Serie löschen?');">
+                <input type="hidden" name="id" value="{{.ID}}"/>
+                <button type="submit" class="secondary">Löschen</button>
+              </form>
+            </td>
+          </tr>
+          {{else}}
+          <tr><td colspan="4" class="muted">Noch keine Serien.</td></tr>
+          {{end}}
+        </table>
+      </div>
+    </div>
+
+    <aside class="preview-pane card">
+      <h2>Kartenvorschau</h2>
+      <p class="muted">Aktualisiert sich bei Format-/Vorlagen-Änderung.</p>
+      <object id="card-preview" class="pdf-preview" type="application/pdf" data=""></object>
+    </aside>
+  </div>
+  </div>
+  {{template "footer" .}}
+</div>
+<script>
+(function(){
+  var form = document.getElementById('kurz-form');
+  var obj = document.getElementById('card-preview');
+  var modeInput = document.getElementById('print_mode');
+  var tmplInput = document.getElementById('template_id');
+  var gridColor = document.getElementById('template-grid-color');
+  var gridBw = document.getElementById('template-grid-bw');
+  var modeLabel = document.getElementById('template-mode-label');
+  var timer;
+  var lastUrl;
+
+  function activeGrid(){
+    return modeInput.value === 'bw' ? gridBw : gridColor;
+  }
+  function setMode(mode){
+    modeInput.value = mode === 'bw' ? 'bw' : 'color';
+    document.querySelectorAll('.mode-chip').forEach(function(btn){
+      btn.classList.toggle('is-selected', btn.getAttribute('data-mode') === modeInput.value);
+    });
+    var showColor = modeInput.value === 'color';
+    gridColor.hidden = !showColor;
+    gridBw.hidden = showColor;
+    gridColor.classList.toggle('is-hidden', !showColor);
+    gridBw.classList.toggle('is-hidden', showColor);
+    modeLabel.textContent = showColor ? '(Farbe)' : '(SW)';
+    var sel = activeGrid().querySelector('.template-card.is-selected') || activeGrid().querySelector('.template-card');
+    if (sel) selectTemplate(sel.getAttribute('data-template'));
+  }
+  function selectTemplate(id){
+    if (!id) return;
+    tmplInput.value = id;
+    document.querySelectorAll('#kurz-form .template-card').forEach(function(card){
+      var on = card.getAttribute('data-template') === id;
+      card.classList.toggle('is-selected', on);
+      card.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+  }
+  function refresh(){
+    var body = new URLSearchParams(new FormData(form));
+    body.delete('title');
+    body.delete('quantity');
+    fetch('/app/kurzinfos/preview', {
+      method: 'POST',
+      body: body,
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }
+    })
+      .then(function(r){
+        if (!r.ok) throw new Error('preview ' + r.status);
+        return r.blob();
+      })
+      .then(function(b){
+        if (lastUrl) URL.revokeObjectURL(lastUrl);
+        lastUrl = URL.createObjectURL(b);
+        obj.data = lastUrl;
+      })
+      .catch(function(){ /* keep last preview */ });
+  }
+  function schedule(){ clearTimeout(timer); timer = setTimeout(refresh, 280); }
+
+  document.querySelectorAll('.mode-chip').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      setMode(btn.getAttribute('data-mode'));
+      schedule();
+    });
+  });
+  document.querySelectorAll('#kurz-form .template-card').forEach(function(card){
+    card.addEventListener('click', function(){
+      selectTemplate(card.getAttribute('data-template'));
+      schedule();
+    });
+  });
+  form.addEventListener('change', schedule);
+  setMode('color');
+  refresh();
+})();
+</script>
+</body>
+</html>
+{{end}}

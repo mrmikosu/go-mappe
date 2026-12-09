@@ -1,0 +1,151 @@
+{{define "qr.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  {{template "head" .}}
+  <title>QR · Mappenwerk</title>
+</head>
+<body>
+<div class="app-shell">
+  {{template "nav" .}}
+  <div class="wrap">
+  {{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+  <header class="page-header">
+    <p class="page-eyebrow">QR-Verwaltung</p>
+    <h1>Ausgegebene Druckkarten</h1>
+    <p class="page-desc">Empfänger, Ausgabedatum, Notizen und Status für jeden einzelnen gedruckten QR-Code pflegen.</p>
+  </header>
+  {{if not .Pub}}<div class="error">Mappe noch nicht veröffentlicht. Einzel-QR und Serien brauchen eine Live-Mappe.</div>{{end}}
+
+  <div class="card">
+    <div class="card-head">
+      <h2>Einzelnen QR anlegen</h2>
+      <p class="muted">Zusätzlich zu Druckkarten-Serien — z.&nbsp;B. für digitale Weitergabe.</p>
+    </div>
+    <form method="post" action="/app/qr" class="row">
+      <input name="label" placeholder="Name / Label" {{if not .Pub}}disabled{{end}}/>
+      <button type="submit" {{if not .Pub}}disabled{{end}}>Anlegen</button>
+    </form>
+  </div>
+
+  <div class="card" id="qr-manage" data-serie-filter="{{.SerieFilter}}">
+    <div class="qr-toolbar">
+      <div class="qr-search">
+        <label for="qr-query">Suche</label>
+        <input id="qr-query" type="search" placeholder="Code, Firma, Notiz…" autocomplete="off"/>
+      </div>
+      <div class="qr-filters" role="group" aria-label="Filter">
+        <button type="button" class="qr-filter is-active" data-qr-filter="all">Alle</button>
+        <button type="button" class="qr-filter" data-qr-filter="assigned">Ausgegeben</button>
+        <button type="button" class="qr-filter" data-qr-filter="free">Noch frei</button>
+        <button type="button" class="qr-filter" data-qr-filter="paused">Pausiert</button>
+      </div>
+    </div>
+
+    <div class="qr-toolbar-meta">
+      {{if .SerieFilter}}
+      <p class="muted">Serie hervorgehoben · <a class="text-link subtle" href="/app/qr">Alle Serien anzeigen</a></p>
+      {{else}}
+      <p class="muted">Nach Serien gruppiert</p>
+      {{end}}
+      <button type="button" class="btn secondary" id="qr-csv-export">CSV exportieren</button>
+    </div>
+
+    {{if .Groups}}
+    <div class="qr-groups">
+      {{range .Groups}}
+      <section class="qr-group{{if and $.SerieFilter (eq .Key $.SerieFilter)}} is-highlighted{{end}}" data-serie-key="{{.Key}}">
+        <h3 class="qr-group-title">
+          {{.Title}}
+          <span class="muted">· <span data-group-count>{{len .Rows}}</span> Codes</span>
+        </h3>
+        <ul class="qr-card-list">
+          {{range .Rows}}
+          <li
+            class="qr-card{{if eq .Status "paused"}} is-paused{{end}}{{if and $.SerieFilter (eq (printf "%d" .ShortCardID) $.SerieFilter)}} is-serie{{end}}"
+            data-qr-card
+            data-serie="{{if .ShortCardID}}{{.ShortCardID}}{{else}}none{{end}}"
+            data-status="{{.Status}}"
+            data-recipient="{{.RecipientName}}"
+            data-copy="{{.CopyCode}}"
+            data-label="{{.Label}}"
+            data-note="{{.Note}}"
+            data-serie-title="{{if .ShortCardTitle}}{{.ShortCardTitle}}{{else}}{{.Label}}{{end}}"
+            data-scans="{{.ScanCount}}"
+          >
+            <div class="qr-card-top">
+              <div>
+                <div class="analytics-title-row">
+                  <p class="qr-copy-code">{{if .CopyCode}}{{.CopyCode}}{{else}}—{{end}}</p>
+                  {{if eq .Status "paused"}}
+                  <span class="status-pill danger">Pausiert</span>
+                  {{else}}
+                  <span class="status-pill ok">Aktiv</span>
+                  {{end}}
+                  <span class="muted tiny">Ex. {{if .CopyIndex}}{{.CopyIndex}}{{else}}–{{end}} · {{.ScanCount}} Scans</span>
+                </div>
+                <p class="label-meta">{{if .ShortCardTitle}}{{.ShortCardTitle}}{{else}}{{.Label}}{{end}}</p>
+              </div>
+              <div class="qr-card-actions">
+                {{if .CopyCode}}
+                <button type="button" class="btn secondary" data-copy="{{.CopyCode}}">Code kopieren</button>
+                {{end}}
+                {{if .SVGPath}}
+                <a class="btn secondary" href="/app/qr/{{.ID}}/svg">SVG ↓</a>
+                {{end}}
+                <form method="post" action="/app/qr/update">
+                  <input type="hidden" name="id" value="{{.ID}}"/>
+                  <input type="hidden" name="action" value="status"/>
+                  {{if $.SerieFilter}}<input type="hidden" name="serie" value="{{$.SerieFilter}}"/>{{end}}
+                  {{if eq .Status "paused"}}
+                  <input type="hidden" name="status" value="active"/>
+                  <button type="submit">Reaktivieren</button>
+                  {{else}}
+                  <input type="hidden" name="status" value="paused"/>
+                  <button type="submit" class="secondary">Pausieren</button>
+                  {{end}}
+                </form>
+              </div>
+            </div>
+
+            <form method="post" action="/app/qr/update" class="qr-card-form">
+              <input type="hidden" name="id" value="{{.ID}}"/>
+              {{if $.SerieFilter}}<input type="hidden" name="serie" value="{{$.SerieFilter}}"/>{{end}}
+              <div class="grid grid-2">
+                <div>
+                  <label>Empfänger / Unternehmen</label>
+                  <input name="recipient_name" value="{{.RecipientName}}" placeholder="z. B. Muster GmbH · Frau Beispiel" maxlength="140"/>
+                </div>
+                <div>
+                  <label>Ausgegeben am</label>
+                  <input type="date" name="given_at" value="{{.GivenAt}}"/>
+                </div>
+              </div>
+              <label>Notiz</label>
+              <textarea name="note" placeholder="Gesprächskontext, Messe, Position…" maxlength="1000">{{.Note}}</textarea>
+              <div class="row" style="margin-top:.75rem">
+                <button type="submit" class="secondary">Speichern</button>
+                <button type="submit" class="btn danger" formmethod="post" formaction="/app/qr/delete"
+                  onclick="return confirm('Diesen QR-Code wirklich löschen? Scans zu diesem Code werden mitgelöscht.');">Löschen</button>
+              </div>
+            </form>
+          </li>
+          {{end}}
+        </ul>
+      </section>
+      {{end}}
+    </div>
+    <p class="muted qr-empty-filter" hidden>Keine QR-Codes entsprechen dem aktuellen Filter.</p>
+    {{else}}
+    <p class="muted">
+      Noch keine QR-Codes vorhanden.
+      <a class="text-link subtle" href="/app/kurzinfos">Erste Druckkarten-Serie erzeugen →</a>
+    </p>
+    {{end}}
+  </div>
+  </div>
+  {{template "footer" .}}
+</div>
+</body>
+</html>
+{{end}}

@@ -1,0 +1,27 @@
+{{define "landing.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mappenwerk</title>
+  <link rel="stylesheet" href="/static/css/app.css"/>
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body>
+<div class="wrap login-box">
+  <h1>Mappenwerk<span style="color:var(--accent)">.</span></h1>
+  <p class="lead">Digitale Bewerbungsmappe mit Druckkarten, QR-Codes und Analytics.</p>
+  <p class="row">
+    <a class="btn" href="/login">Anmelden</a>
+    <a class="btn secondary" href="/impressum" data-legal-open="impressum">Impressum</a>
+  </p>
+  <p class="muted" style="margin-top:2rem">
+    Design, App &amp; Website von Michael Wollgramm ·
+    <a href="/datenschutz" data-legal-open="datenschutz">Datenschutz</a>
+  </p>
+</div>
+{{template "legal-overlay" .}}
+</body>
+</html>
+{{end}}

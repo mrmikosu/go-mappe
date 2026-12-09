@@ -1,0 +1,79 @@
+{{define "settings.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  {{template "head" .}}
+  <title>Einstellungen · Mappenwerk</title>
+</head>
+<body>
+<div class="app-shell">
+  {{template "nav" .}}
+  <div class="wrap">
+  {{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+  <header class="page-header">
+    <p class="page-eyebrow">Einstellungen</p>
+    <h1>Konto &amp; Backup</h1>
+  </header>
+
+  <div class="card">
+    <h2>Konto</h2>
+    <p class="muted">{{.User.Email}}</p>
+    <form method="post" action="/app/settings/account">
+      <label>Anzeigename</label>
+      <input name="display_name" value="{{.User.DisplayName}}" required/>
+      <p style="margin-top:1rem"><button type="submit">Speichern</button></p>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Passwort</h2>
+    <form method="post" action="/app/settings/password" class="stack">
+      <label>Aktuelles Passwort</label><input type="password" name="current_password" required/>
+      <label>Neues Passwort</label><input type="password" name="new_password" required minlength="10"/>
+      <button type="submit">Passwort ändern</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Sitzungen</h2>
+    <form method="post" action="/app/settings/logout-all" onsubmit="return confirm('Überall abmelden?');">
+      <button type="submit" class="secondary">Überall abmelden</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Onboarding</h2>
+    <form method="post" action="/app/settings/onboarding">
+      <input type="hidden" name="action" value="reset"/>
+      <button type="submit" class="secondary">Onboarding erneut zeigen</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Backup</h2>
+    <p class="muted">Exportiert Profil, Karriere, Referenzen und Medien — ohne Mappe-Links/QR/Analytics.</p>
+    <p><a class="btn secondary" href="/app/settings/backup">Backup herunterladen</a></p>
+    <form method="post" action="/app/settings/backup" enctype="multipart/form-data" class="stack" style="margin-top:1rem">
+      <input type="file" name="backup" accept=".zip,application/zip" required/>
+      <label><input type="checkbox" name="confirm" value="1"/> Import bestätigen (überschreibt Profildaten)</label>
+      <button type="submit">Backup importieren</button>
+    </form>
+  </div>
+
+  {{if .User.IsAdmin}}
+  <div class="card">
+    <h2>Admin · Öffentliche Basis-URL</h2>
+    <p class="muted">Aktuell effektiv: <code>{{.BaseURL}}</code></p>
+    <form method="post" action="/app/settings/base-url">
+      <label>base_url</label>
+      <input name="base_url" value="{{if .AppSettings}}{{.AppSettings.BaseURL}}{{end}}" placeholder="https://bewerbung.example.de"/>
+      <p style="margin-top:1rem"><button type="submit">Speichern</button></p>
+    </form>
+  </div>
+  {{end}}
+  </div>
+  {{template "footer" .}}
+</div>
+</body>
+</html>
+{{end}}
