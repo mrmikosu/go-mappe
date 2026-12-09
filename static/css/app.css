@@ -240,9 +240,26 @@ body.nav-open .mobile-nav { display: flex; }
 
 @media (min-width: 1024px) {
   .nav-links { display: flex; }
+  .nav-links {
+    padding: .24rem;
+    border: 1px solid color-mix(in srgb, var(--text) 12%, var(--border));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    box-shadow: 0 8px 24px rgb(0 0 0 / .08), inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
   .desktop-only-form { display: inline-flex; }
   .nav-burger { display: none !important; }
   .mobile-nav, body.nav-open .mobile-nav { display: none !important; }
+}
+
+@media (min-width: 1024px) {
+  .nav-links a.is-active {
+    border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+  .nav-links a.is-active::after { display: none; }
 }
 
 .site-footer {
