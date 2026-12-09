@@ -284,9 +284,18 @@ type Application struct {
 	AmtStatus      string // offen | nachgewiesen | nicht_noetig
 	AmtNote        string
 	Notes          string
+	EmployerRating int
+	EmployerNotes  string
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	Proofs         []ApplicationProof
+}
+
+// JobMatch contains the explainable, rule-based overlap between a profile and
+// an imported job description.
+type JobMatch struct {
+	Score   int
+	Matches []string
 }
 
 type ApplicationEvent struct {

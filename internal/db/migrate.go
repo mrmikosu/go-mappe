@@ -261,6 +261,8 @@ CREATE INDEX IF NOT EXISTS idx_cover_templates_profile ON cover_templates(profil
 		{"qr_codes", "given_at", "TEXT NOT NULL DEFAULT ''"},
 		{"qr_codes", "note", "TEXT NOT NULL DEFAULT ''"},
 		{"scan_events", "device_type", "TEXT NOT NULL DEFAULT ''"},
+		{"applications", "employer_rating", "INTEGER NOT NULL DEFAULT 0"},
+		{"applications", "employer_notes", "TEXT NOT NULL DEFAULT ''"},
 	}
 	for _, a := range alters {
 		if err := s.ensureColumn(a[0], a[1], a[2]); err != nil {

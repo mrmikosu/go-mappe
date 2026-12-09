@@ -15,7 +15,7 @@ func (s *Store) ListApplications(profileID int64) ([]models.Application, error) 
 		        a.source_type, a.source_detail, a.qr_code_id, COALESCE(q.label, ''), COALESCE(q.copy_code, ''),
 		        a.job_url, a.cover_letter, a.job_description,
 		        a.contact_name, a.contact_email, a.contact_phone, a.contact_address,
-		        a.is_amt_required, a.amt_status, a.amt_note, a.notes, a.created_at, a.updated_at
+		        a.is_amt_required, a.amt_status, a.amt_note, a.notes, a.employer_rating, a.employer_notes, a.created_at, a.updated_at
 		 FROM applications a
 		 LEFT JOIN qr_codes q ON q.id = a.qr_code_id AND q.profile_id = a.profile_id
 		 WHERE a.profile_id = ?
@@ -93,7 +93,7 @@ func (s *Store) ApplicationByID(id, profileID int64) (*models.Application, error
 		        a.source_type, a.source_detail, a.qr_code_id, COALESCE(q.label, ''), COALESCE(q.copy_code, ''),
 		        a.job_url, a.cover_letter, a.job_description,
 		        a.contact_name, a.contact_email, a.contact_phone, a.contact_address,
-		        a.is_amt_required, a.amt_status, a.amt_note, a.notes, a.created_at, a.updated_at
+		        a.is_amt_required, a.amt_status, a.amt_note, a.notes, a.employer_rating, a.employer_notes, a.created_at, a.updated_at
 		 FROM applications a
 		 LEFT JOIN qr_codes q ON q.id = a.qr_code_id AND q.profile_id = a.profile_id
 		 WHERE a.id = ? AND a.profile_id = ?`, id, profileID,
@@ -121,7 +121,7 @@ func scanApplication(row scanner) (*models.Application, error) {
 		&a.SourceType, &a.SourceDetail, &a.QRCodeID, &a.QRCodeLabel, &a.QRCopyCode,
 		&a.JobURL, &a.CoverLetter, &a.JobDescription,
 		&a.ContactName, &a.ContactEmail, &a.ContactPhone, &a.ContactAddress,
-		&isAmt, &a.AmtStatus, &a.AmtNote, &a.Notes, &created, &updated,
+		&isAmt, &a.AmtStatus, &a.AmtNote, &a.Notes, &a.EmployerRating, &a.EmployerNotes, &created, &updated,
 	)
 	if err != nil {
 		return nil, err
@@ -151,12 +151,12 @@ func (s *Store) CreateApplication(a *models.Application) error {
 			profile_id, company, position, status, applied_at, follow_up_at,
 			source_type, source_detail, qr_code_id, job_url, cover_letter, job_description,
 			contact_name, contact_email, contact_phone, contact_address,
-			is_amt_required, amt_status, amt_note, notes, created_at, updated_at
-		) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			is_amt_required, amt_status, amt_note, notes, employer_rating, employer_notes, created_at, updated_at
+		) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		a.ProfileID, a.Company, a.Position, a.Status, a.AppliedAt, a.FollowUpAt,
 		a.SourceType, a.SourceDetail, a.QRCodeID, a.JobURL, a.CoverLetter, a.JobDescription,
 		a.ContactName, a.ContactEmail, a.ContactPhone, a.ContactAddress,
-		boolInt(a.IsAmtRequired), a.AmtStatus, a.AmtNote, a.Notes, ts, ts,
+		boolInt(a.IsAmtRequired), a.AmtStatus, a.AmtNote, a.Notes, a.EmployerRating, a.EmployerNotes, ts, ts,
 	)
 	if err != nil {
 		return err
@@ -173,12 +173,12 @@ func (s *Store) UpdateApplication(a *models.Application) error {
 			company=?, position=?, status=?, applied_at=?, follow_up_at=?,
 			source_type=?, source_detail=?, qr_code_id=?, job_url=?, cover_letter=?, job_description=?,
 			contact_name=?, contact_email=?, contact_phone=?, contact_address=?,
-			is_amt_required=?, amt_status=?, amt_note=?, notes=?, updated_at=?
+			is_amt_required=?, amt_status=?, amt_note=?, notes=?, employer_rating=?, employer_notes=?, updated_at=?
 		 WHERE id=? AND profile_id=?`,
 		a.Company, a.Position, a.Status, a.AppliedAt, a.FollowUpAt,
 		a.SourceType, a.SourceDetail, a.QRCodeID, a.JobURL, a.CoverLetter, a.JobDescription,
 		a.ContactName, a.ContactEmail, a.ContactPhone, a.ContactAddress,
-		boolInt(a.IsAmtRequired), a.AmtStatus, a.AmtNote, a.Notes, now(), a.ID, a.ProfileID,
+		boolInt(a.IsAmtRequired), a.AmtStatus, a.AmtNote, a.Notes, a.EmployerRating, a.EmployerNotes, now(), a.ID, a.ProfileID,
 	)
 	return err
 }

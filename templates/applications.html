@@ -295,6 +295,10 @@
             <div class="field"><label>Amt-Notiz / Ref.-Nr.</label><input name="amt_note" value="{{.AmtNote}}"/></div>
             <div class="field"><label>Notizen</label><input name="notes" value="{{.Notes}}"/></div>
           </div>
+          <div class="grid grid-2">
+            <div class="field"><label>Eigene Firmenbewertung (0–5)</label><input name="employer_rating" type="number" min="0" max="5" step="1" value="{{.EmployerRating}}"/></div>
+            <div class="field"><label>Eigene Eindrücke zum Arbeitgeber</label><textarea name="employer_notes" rows="3" placeholder="Kultur, Führung, Gespräch, Warnsignale…">{{.EmployerNotes}}</textarea></div>
+          </div>
           <div class="row">
             <button type="submit" class="sm">Änderungen speichern</button>
             <a class="btn secondary sm" href="/app/bewerbungen">Abbrechen</a>
@@ -506,6 +510,8 @@
               {{if .FollowUpAt}}<span class="tiny tabular {{if $isDue}}app-due-text{{else}}muted{{end}}">· Frist: {{.FollowUpAt}}</span>{{end}}
             </div>
             <h3 class="app-card-title">{{.Position}} <span class="muted" style="font-weight:400">bei</span> {{.Company}}</h3>
+            {{$match := index $.Matches .ID}}
+            {{if gt $match.Score 0}}<p class="tiny match-badge">Profil-Match: <strong>{{$match.Score}}%</strong>{{if $match.Matches}} · {{join $match.Matches ", "}}{{end}}</p>{{end}}
             {{if .JobURL}}<p class="tiny" style="margin:.15rem 0 0"><a href="{{.JobURL}}" target="_blank" rel="noopener">Stellenanzeige öffnen ↗</a></p>{{end}}
           </div>
           <div class="qr-card-actions no-print">

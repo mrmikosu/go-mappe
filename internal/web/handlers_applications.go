@@ -99,6 +99,14 @@ func (s *Server) populateApplicationFromRequest(r *http.Request, profileID int64
 	a.AmtStatus = normalizeAmtStatus(r.FormValue("amt_status"), a.IsAmtRequired)
 	a.AmtNote = strings.TrimSpace(r.FormValue("amt_note"))
 	a.Notes = strings.TrimSpace(r.FormValue("notes"))
+	a.EmployerNotes = strings.TrimSpace(r.FormValue("employer_notes"))
+	a.EmployerRating, _ = strconv.Atoi(strings.TrimSpace(r.FormValue("employer_rating")))
+	if a.EmployerRating < 0 {
+		a.EmployerRating = 0
+	}
+	if a.EmployerRating > 5 {
+		a.EmployerRating = 5
+	}
 }
 
 func (s *Server) saveProofFromForm(r *http.Request, profileID, appID int64, fieldName, titleOverride string) (bool, string) {
@@ -164,6 +172,7 @@ func (s *Server) handleApplicationsGet(w http.ResponseWriter, r *http.Request) {
 	u := s.currentUser(r)
 	p, _ := s.Store.ProfileByUserID(u.ID)
 	apps, _ := s.Store.ListApplications(p.ID)
+	careers, _ := s.Store.ListCareers(p.ID)
 	qrs, _ := s.Store.ListQRs(p.ID)
 	tpls, _ := s.Store.ListCoverTemplates(p.ID)
 	editID, _ := strconv.ParseInt(r.URL.Query().Get("edit"), 10, 64)
@@ -185,6 +194,10 @@ func (s *Server) handleApplicationsGet(w http.ResponseWriter, r *http.Request) {
 	var editEvents []models.ApplicationEvent
 	if editID > 0 {
 		editEvents, _ = s.Store.ListApplicationEvents(editID, p.ID)
+	}
+	matches := make(map[int64]models.JobMatch, len(apps))
+	for _, app := range apps {
+		matches[app.ID] = MatchProfileToJob(p, careers, app.Position+"\n"+app.JobDescription)
 	}
 
 	today := time.Now().Format("2006-01-02")
@@ -226,6 +239,7 @@ func (s *Server) handleApplicationsGet(w http.ResponseWriter, r *http.Request) {
 		"SelectedTpl":    selectedTpl,
 		"PreQR":          preQR,
 		"EditEvents":     editEvents,
+		"Matches":        matches,
 		"Today":          today,
 		"TotalCount":     total,
 		"DraftCount":     draftCount,

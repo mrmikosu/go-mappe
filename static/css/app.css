@@ -1390,6 +1390,7 @@ button, .btn, input, select, textarea, summary, .chip-link {
 .app-kanban-card h4 { margin: .55rem 0 .2rem; font-size: .95rem; }
 .app-kanban-card p { margin: .15rem 0 .55rem; }
 .app-kanban-card .btn { width: 100%; }
+.match-badge { color: color-mix(in srgb, var(--accent) 70%, var(--text)); }
 
 @media (max-width: 720px) {
   .page-header-row,
