@@ -522,6 +522,7 @@ code {
 .status-pill.danger {
   color: var(--danger); border-color: var(--danger-border); background: var(--danger-bg);
 }
+.qr-card.is-lost { opacity: .7; border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
 .status-pill.warn {
   color: var(--warn-text); border-color: var(--warn-border); background: var(--warn-bg);
 }

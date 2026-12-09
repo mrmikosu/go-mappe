@@ -563,16 +563,18 @@ func (s *Server) handleQRUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	action := r.FormValue("action")
 	if action == "status" {
-		if st := r.FormValue("status"); st == "active" || st == "paused" {
+		if st := r.FormValue("status"); st == "active" || st == "paused" || st == "lost" {
 			q.Status = st
 		}
 		_ = s.Store.UpdateQR(q)
 		msg := "QR-Code aktiviert."
 		if q.Status == "paused" {
 			msg = "QR-Code pausiert."
+		} else if q.Status == "lost" {
+			msg = "QR-Code als verloren markiert."
 		}
 		if q.CopyCode != "" {
-			msg = fmt.Sprintf("QR-Code %s %s.", q.CopyCode, map[string]string{"paused": "pausiert", "active": "aktiviert"}[q.Status])
+			msg = fmt.Sprintf("QR-Code %s %s.", q.CopyCode, map[string]string{"paused": "pausiert", "active": "aktiviert", "lost": "als verloren markiert"}[q.Status])
 		}
 		s.flashRedirect(w, r, redirect, msg)
 		return
@@ -592,7 +594,7 @@ func (s *Server) handleQRUpdate(w http.ResponseWriter, r *http.Request) {
 	if len(q.Note) > 1000 {
 		q.Note = q.Note[:1000]
 	}
-	if st := r.FormValue("status"); st == "active" || st == "paused" {
+	if st := r.FormValue("status"); st == "active" || st == "paused" || st == "lost" {
 		q.Status = st
 	}
 	_ = s.Store.UpdateQR(q)
@@ -642,7 +644,11 @@ func (s *Server) handleQRRedirect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if qr.Status != "active" {
-		http.Error(w, "Dieser QR-Code ist pausiert.", 410)
+		if qr.Status == "lost" {
+			http.Error(w, "Dieser QR-Code wurde als verloren markiert.", 410)
+		} else {
+			http.Error(w, "Dieser QR-Code ist pausiert.", 410)
+		}
 		return
 	}
 	pub, _ := s.Store.PublicationByID(qr.PublicationID)

@@ -180,7 +180,7 @@
     var serieFilter = root.getAttribute("data-serie-filter") || "";
 
     function updateCounts() {
-      var counts = { all: 0, assigned: 0, free: 0, paused: 0 };
+    var counts = { all: 0, assigned: 0, free: 0, paused: 0, lost: 0 };
       root.querySelectorAll("[data-qr-card]").forEach(function (card) {
         var status = card.getAttribute("data-status") || "active";
         var recipient = (card.getAttribute("data-recipient") || "").trim();
@@ -190,6 +190,7 @@
         if (recipient) counts.assigned++;
         if (!recipient && status === "active") counts.free++;
         if (status === "paused") counts.paused++;
+        if (status === "lost") counts.lost++;
       });
       Object.keys(counts).forEach(function (k) {
         root.querySelectorAll('[data-qr-count="' + k + '"]').forEach(function (el) {
@@ -212,6 +213,7 @@
           if (filter === "assigned" && !recipient) show = false;
           if (filter === "free" && (recipient || status !== "active")) show = false;
           if (filter === "paused" && status !== "paused") show = false;
+          if (filter === "lost" && status !== "lost") show = false;
           if (q) {
             var hay = [
               card.getAttribute("data-copy"),

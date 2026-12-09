@@ -55,6 +55,10 @@
         <span>Pausiert</span>
         <strong data-qr-count="paused">0</strong>
       </button>
+      <button type="button" class="qr-stat-pill" data-qr-filter="lost">
+        <span>Verloren</span>
+        <strong data-qr-count="lost">0</strong>
+      </button>
     </div>
 
     <div class="qr-toolbar">
@@ -67,6 +71,7 @@
         <button type="button" class="qr-filter" data-qr-filter="assigned">Ausgegeben</button>
         <button type="button" class="qr-filter" data-qr-filter="free">Noch frei</button>
         <button type="button" class="qr-filter" data-qr-filter="paused">Pausiert</button>
+      <button type="button" class="qr-filter" data-qr-filter="lost">Verloren</button>
       </div>
     </div>
 
@@ -90,7 +95,7 @@
         <ul class="qr-card-list">
           {{range .Rows}}
           <li
-            class="qr-card{{if eq .Status "paused"}} is-paused{{end}}{{if and $.SerieFilter (eq (printf "%d" .ShortCardID) $.SerieFilter)}} is-serie{{end}}"
+            class="qr-card{{if eq .Status "paused"}} is-paused{{end}}{{if eq .Status "lost"}} is-lost{{end}}{{if and $.SerieFilter (eq (printf "%d" .ShortCardID) $.SerieFilter)}} is-serie{{end}}"
             data-qr-card
             data-serie="{{if .ShortCardID}}{{.ShortCardID}}{{else}}none{{end}}"
             data-status="{{.Status}}"
@@ -105,7 +110,9 @@
               <div>
                 <div class="analytics-title-row">
                   <p class="qr-copy-code">{{if .CopyCode}}{{.CopyCode}}{{else}}—{{end}}</p>
-                  {{if eq .Status "paused"}}
+                  {{if eq .Status "lost"}}
+                  <span class="status-pill danger">Verloren</span>
+                  {{else if eq .Status "paused"}}
                   <span class="status-pill danger">Pausiert</span>
                   {{else}}
                   <span class="status-pill ok">Aktiv</span>
@@ -140,7 +147,10 @@
                   <input type="hidden" name="id" value="{{.ID}}"/>
                   <input type="hidden" name="action" value="status"/>
                   {{if $.SerieFilter}}<input type="hidden" name="serie" value="{{$.SerieFilter}}"/>{{end}}
-                  {{if eq .Status "paused"}}
+                  {{if eq .Status "lost"}}
+                  <input type="hidden" name="status" value="active"/>
+                  <button type="submit" class="sm">Reaktivieren</button>
+                  {{else if eq .Status "paused"}}
                   <input type="hidden" name="status" value="active"/>
                   <button type="submit" class="sm">Reaktivieren</button>
                   {{else}}
@@ -148,6 +158,15 @@
                   <button type="submit" class="secondary sm">Pausieren</button>
                   {{end}}
                 </form>
+                {{if ne .Status "lost"}}
+                <form method="post" action="/app/qr/update" onsubmit="return confirm('Diesen QR-Code als verloren markieren?');">
+                  <input type="hidden" name="id" value="{{.ID}}"/>
+                  <input type="hidden" name="action" value="status"/>
+                  <input type="hidden" name="status" value="lost"/>
+                  {{if $.SerieFilter}}<input type="hidden" name="serie" value="{{$.SerieFilter}}"/>{{end}}
+                  <button type="submit" class="btn danger sm">Verloren</button>
+                </form>
+                {{end}}
               </div>
             </div>
 
