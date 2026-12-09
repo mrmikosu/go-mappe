@@ -3,14 +3,23 @@
   <div class="site-header-inner">
     <a class="brand" href="/app"><span class="brand-mark">M</span>Mappenwerk<span>.</span></a>
     <nav class="nav-links" aria-label="Hauptnavigation">
-      <a href="/app" class="{{if eq .Path "/app"}}is-active{{end}}">Übersicht</a>
-      <a href="/app/profil" class="{{if hasPrefix .Path "/app/profil"}}is-active{{end}}">Profil</a>
-      <a href="/app/mappe" class="{{if hasPrefix .Path "/app/mappe"}}is-active{{end}}">Mappe</a>
-      <a href="/app/kurzinfos" class="{{if hasPrefix .Path "/app/kurzinfos"}}is-active{{end}}">Druckkarten</a>
-      <a href="/app/qr" class="{{if hasPrefix .Path "/app/qr"}}is-active{{end}}">QR</a>
-      <a href="/app/bewerbungen" class="{{if hasPrefix .Path "/app/bewerbungen"}}is-active{{end}}">Bewerbungen</a>
-      <a href="/app/analytics" class="{{if hasPrefix .Path "/app/analytics"}}is-active{{end}}">Analytics</a>
-      <a href="/app/settings" class="{{if hasPrefix .Path "/app/settings"}}is-active{{end}}">Einstellungen</a>
+      <div class="nav-group" aria-label="Arbeitsbereich">
+        <span class="nav-group-label">Arbeitsbereich</span>
+        <a href="/app" class="{{if eq .Path "/app"}}is-active{{end}}">Übersicht</a>
+        <a href="/app/profil" class="{{if hasPrefix .Path "/app/profil"}}is-active{{end}}">Profil</a>
+        <a href="/app/mappe" class="{{if hasPrefix .Path "/app/mappe"}}is-active{{end}}">Mappe</a>
+        <a href="/app/bewerbungen" class="{{if hasPrefix .Path "/app/bewerbungen"}}is-active{{end}}">Bewerbungen</a>
+      </div>
+      <div class="nav-group" aria-label="Teilen und Auswerten">
+        <span class="nav-group-label">Teilen &amp; Auswerten</span>
+        <a href="/app/kurzinfos" class="{{if hasPrefix .Path "/app/kurzinfos"}}is-active{{end}}">Druckkarten</a>
+        <a href="/app/qr" class="{{if hasPrefix .Path "/app/qr"}}is-active{{end}}">QR-Codes</a>
+        <a href="/app/analytics" class="{{if hasPrefix .Path "/app/analytics"}}is-active{{end}}">Analytics</a>
+      </div>
+      <div class="nav-group" aria-label="Kontoeinstellungen">
+        <span class="nav-group-label">Konto</span>
+        <a href="/app/settings" class="{{if hasPrefix .Path "/app/settings"}}is-active{{end}}">Einstellungen</a>
+      </div>
     </nav>
     <div class="header-actions">
       <button type="button" class="icon-btn theme-btn" data-theme-toggle aria-label="Farbschema wechseln" aria-pressed="false">Hell</button>
@@ -22,14 +31,23 @@
   </div>
 </header>
 <nav id="mobile-nav" class="mobile-nav" aria-label="Mobilnavigation">
-  <a href="/app" class="{{if eq .Path "/app"}}is-active{{end}}">Übersicht</a>
-  <a href="/app/profil" class="{{if hasPrefix .Path "/app/profil"}}is-active{{end}}">Profil</a>
-  <a href="/app/mappe" class="{{if hasPrefix .Path "/app/mappe"}}is-active{{end}}">Mappe</a>
-  <a href="/app/kurzinfos" class="{{if hasPrefix .Path "/app/kurzinfos"}}is-active{{end}}">Druckkarten</a>
-  <a href="/app/qr" class="{{if hasPrefix .Path "/app/qr"}}is-active{{end}}">QR</a>
-  <a href="/app/bewerbungen" class="{{if hasPrefix .Path "/app/bewerbungen"}}is-active{{end}}">Bewerbungen</a>
-  <a href="/app/analytics" class="{{if hasPrefix .Path "/app/analytics"}}is-active{{end}}">Analytics</a>
-  <a href="/app/settings" class="{{if hasPrefix .Path "/app/settings"}}is-active{{end}}">Einstellungen</a>
+  <div class="nav-group" aria-label="Arbeitsbereich">
+    <span class="nav-group-label">Arbeitsbereich</span>
+    <a href="/app" class="{{if eq .Path "/app"}}is-active{{end}}">Übersicht</a>
+    <a href="/app/profil" class="{{if hasPrefix .Path "/app/profil"}}is-active{{end}}">Profil</a>
+    <a href="/app/mappe" class="{{if hasPrefix .Path "/app/mappe"}}is-active{{end}}">Mappe</a>
+    <a href="/app/bewerbungen" class="{{if hasPrefix .Path "/app/bewerbungen"}}is-active{{end}}">Bewerbungen</a>
+  </div>
+  <div class="nav-group" aria-label="Teilen und Auswerten">
+    <span class="nav-group-label">Teilen &amp; Auswerten</span>
+    <a href="/app/kurzinfos" class="{{if hasPrefix .Path "/app/kurzinfos"}}is-active{{end}}">Druckkarten</a>
+    <a href="/app/qr" class="{{if hasPrefix .Path "/app/qr"}}is-active{{end}}">QR-Codes</a>
+    <a href="/app/analytics" class="{{if hasPrefix .Path "/app/analytics"}}is-active{{end}}">Analytics</a>
+  </div>
+  <div class="nav-group" aria-label="Kontoeinstellungen">
+    <span class="nav-group-label">Konto</span>
+    <a href="/app/settings" class="{{if hasPrefix .Path "/app/settings"}}is-active{{end}}">Einstellungen</a>
+  </div>
   <div class="mobile-nav-foot">
     <form method="post" action="/logout">
       <button type="submit" class="secondary" style="width:100%">Abmelden</button>
