@@ -1360,6 +1360,37 @@ button, .btn, input, select, textarea, summary, .chip-link {
   white-space: nowrap;
 }
 
+.app-kanban {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(190px, 1fr));
+  gap: .75rem;
+  overflow-x: auto;
+}
+.app-kanban-column {
+  min-width: 190px;
+  padding: .8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.app-kanban-column > h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  margin: 0 0 .7rem;
+  font-size: .9rem;
+}
+.app-kanban-items { display: grid; gap: .6rem; min-height: 4rem; }
+.app-kanban-card {
+  padding: .75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+.app-kanban-card h4 { margin: .55rem 0 .2rem; font-size: .95rem; }
+.app-kanban-card p { margin: .15rem 0 .55rem; }
+.app-kanban-card .btn { width: 100%; }
+
 @media (max-width: 720px) {
   .page-header-row,
   .card-head,

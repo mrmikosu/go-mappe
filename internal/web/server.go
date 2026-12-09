@@ -30,6 +30,7 @@ func New(store *db.Store, authMgr *auth.Manager, pepper, baseURL string, tmplFS,
 		"hasPrefix": strings.HasPrefix,
 		"year":      func() int { return time.Now().Year() },
 		"add":       func(a, b int) int { return a + b },
+		"list":      func(values ...string) []string { return values },
 		"slice": func(s string, a, b int) string {
 			r := []rune(s)
 			if a < 0 {

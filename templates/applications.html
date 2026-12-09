@@ -204,6 +204,7 @@
       <div class="app-view-switch" role="group" aria-label="Ansicht">
         <button type="button" class="qr-filter is-active" data-app-view="list">Liste</button>
         <button type="button" class="qr-filter" data-app-view="cards">Karten</button>
+        <button type="button" class="qr-filter" data-app-view="kanban">Pipeline</button>
       </div>
     </div>
 
@@ -598,6 +599,27 @@
       {{end}}
     </div>
 
+    <div id="app-kanban-wrap" class="app-kanban" hidden>
+      {{range $status := (list "entwurf" "beworben" "gespraech" "angebot" "absage")}}
+      <section class="app-kanban-column" data-kanban-column="{{$status}}">
+        <h3>{{index $.StatusLabels $status}} <span class="muted tiny" data-kanban-count="{{$status}}">0</span></h3>
+        <div class="app-kanban-items">
+          {{range $.Apps}}
+          {{if eq .Status $status}}
+          <article class="app-kanban-card" data-kanban-card data-status="{{.Status}}" data-source="{{.SourceType}}" data-has-qr="{{if gt .QRCodeID 0}}1{{else}}0{{end}}" data-amt="{{if .IsAmtRequired}}1{{else}}0{{end}}" data-amt-status="{{.AmtStatus}}" data-due="0" data-date="{{.AppliedAt}}" data-followup="{{.FollowUpAt}}" data-company="{{.Company}}" data-search="{{.Company}} {{.Position}} {{.SourceDetail}} {{.QRCopyCode}} {{.ContactName}} {{.Notes}}">
+            <div class="status-pill">{{index $.StatusLabels .Status}}</div>
+            <h4>{{.Position}}</h4>
+            <p class="muted">{{.Company}}</p>
+            {{if .FollowUpAt}}<p class="tiny">Nachfassen: {{.FollowUpAt}}</p>{{end}}
+            <a class="btn secondary sm" href="/app/bewerbungen?edit={{.ID}}">Öffnen</a>
+          </article>
+          {{end}}
+          {{end}}
+        </div>
+      </section>
+      {{end}}
+    </div>
+
     <p id="app-empty-filter" class="muted" hidden style="margin-top:.85rem">Keine Bewerbungen passen zu diesem Filter.</p>
     {{else}}
     <p class="muted">Noch keine Bewerbungen erfasst. Legen Sie oben Ihre erste Bewerbung an.</p>
@@ -612,6 +634,7 @@
   var tbody = document.getElementById('app-tbody');
   var tableWrap = document.getElementById('app-table-wrap');
   var cardsWrap = document.getElementById('app-cards-wrap');
+  var kanbanWrap = document.getElementById('app-kanban-wrap');
   var rows = Array.prototype.slice.call(document.querySelectorAll('[data-app-item]'));
   var cards = Array.prototype.slice.call(document.querySelectorAll('[data-app-card]'));
   var filterBtns = document.querySelectorAll('[data-app-filter]');
@@ -621,9 +644,10 @@
   var emptyMsg = document.getElementById('app-empty-filter');
 
   function setView(mode){
-    if (mode !== 'cards') mode = 'list';
+    if (mode !== 'cards' && mode !== 'kanban') mode = 'list';
     if (tableWrap) tableWrap.hidden = (mode !== 'list');
     if (cardsWrap) cardsWrap.hidden = (mode !== 'cards');
+    if (kanbanWrap) kanbanWrap.hidden = (mode !== 'kanban');
     viewBtns.forEach(function(b){ b.classList.toggle('is-active', b.getAttribute('data-app-view') === mode); });
     try { localStorage.setItem('mw-app-view', mode); } catch(e) {}
   }
@@ -662,6 +686,17 @@
     cards.forEach(function(card){
       card.hidden = !matches(card);
     });
+    if (kanbanWrap) {
+      var counts = {};
+      kanbanWrap.querySelectorAll('[data-kanban-card]').forEach(function(card){
+        var show = matches(card);
+        card.hidden = !show;
+        if (show) counts[card.getAttribute('data-status')] = (counts[card.getAttribute('data-status')] || 0) + 1;
+      });
+      kanbanWrap.querySelectorAll('[data-kanban-count]').forEach(function(el){
+        el.textContent = String(counts[el.getAttribute('data-kanban-count')] || 0);
+      });
+    }
     if (emptyMsg) emptyMsg.hidden = (rows.length === 0 || shown > 0);
   }
 
