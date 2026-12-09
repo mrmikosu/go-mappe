@@ -52,6 +52,25 @@
     </div>
   </header>
 
+  <section class="dashboard-focus" aria-labelledby="dashboard-focus-title">
+    <div class="dashboard-focus-copy">
+      <p class="page-eyebrow">Nächster Schritt</p>
+      <h2 id="dashboard-focus-title">
+        {{if not .PublicURL}}Mappe veröffentlichen{{else if .Stale}}Mappe aktualisieren{{else if .QualityIssues}}Mappe vervollständigen{{else}}Bewerbungen im Blick behalten{{end}}
+      </h2>
+      <p>
+        {{if not .PublicURL}}Wählen Sie ein Design und machen Sie Ihre Mappe teilbar.{{else if .Stale}}Ihre Profildaten sind neuer als die Live-Version.{{else if .QualityIssues}}Mit den Hinweisen verbessern Sie Ihren ersten Eindruck.{{else}}Planen Sie Nachfass-Termine und behalten Sie Ihre nächsten Aktionen im Blick.{{end}}
+      </p>
+    </div>
+    <div class="dashboard-focus-actions">
+      {{if not .PublicURL}}<a class="btn" href="/app/mappe#veroeffentlichung">Mappe einrichten →</a>
+      {{else if .Stale}}<a class="btn" href="/app/mappe#veroeffentlichung">Jetzt aktualisieren →</a>
+      {{else if .QualityIssues}}<a class="btn" href="{{(index .QualityIssues 0).Href}}">Hinweis bearbeiten →</a>
+      {{else}}<a class="btn" href="/app/bewerbungen">Bewerbungen öffnen →</a>{{end}}
+      <a class="btn secondary" href="/app/profil">Profil prüfen</a>
+    </div>
+  </section>
+
   {{if .Stale}}
   <div class="banner warn">
     <span><strong>Aktualisierung empfohlen:</strong> Ihr Profil wurde nach der letzten Veröffentlichung geändert.</span>

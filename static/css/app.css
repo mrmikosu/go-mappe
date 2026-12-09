@@ -1541,6 +1541,70 @@ button, .btn, input, select, textarea, summary, .chip-link {
   .app-kanban-column { min-width: 210px; padding: .9rem; }
 }
 
+/* UX hierarchy: make the next action and progress visible before details. */
+.dashboard-focus {
+  display: flex; align-items: center; justify-content: space-between; gap: 1.25rem;
+  margin: 0 0 1.1rem; padding: 1.15rem 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border));
+  border-radius: var(--r); background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.dashboard-focus-copy { min-width: 0; }
+.dashboard-focus-copy .page-eyebrow { margin-bottom: .2rem; }
+.dashboard-focus h2 { margin-bottom: .25rem; }
+.dashboard-focus p:not(.page-eyebrow) { margin: 0; color: var(--muted); }
+.dashboard-focus-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .55rem; flex-shrink: 0; }
+
+.profile-progress {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .55rem;
+  margin: -.25rem 0 1rem;
+}
+.profile-progress-item {
+  display: flex; align-items: center; gap: .55rem; min-width: 0;
+  padding: .65rem .75rem; border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--text); text-decoration: none;
+  transition: border-color .15s var(--ease), background .15s var(--ease), transform .15s var(--ease);
+}
+.profile-progress-item:hover { border-color: var(--accent); background: var(--surface-2); text-decoration: none; transform: translateY(-1px); }
+.profile-progress-item strong, .profile-progress-item small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-progress-item strong { font-size: .82rem; }
+.profile-progress-item small { margin-top: .12rem; color: var(--muted); font-size: .72rem; }
+.profile-progress-dot {
+  display: grid; place-items: center; width: 1.55rem; height: 1.55rem; flex: 0 0 auto;
+  border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-size: .72rem; font-weight: 700;
+}
+.profile-progress-dot.ok { border-color: var(--ok-border); background: var(--ok-bg); color: var(--ok); }
+
+.workflow-steps {
+  display: flex; align-items: center; gap: .35rem; margin: -.25rem 0 1.1rem;
+  overflow-x: auto; padding: .2rem 0 .45rem;
+}
+.workflow-steps a {
+  display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap;
+  padding: .5rem .75rem; border: 1px solid var(--border); border-radius: 999px;
+  color: var(--muted); background: var(--surface); font-size: .8rem; font-weight: 600; text-decoration: none;
+}
+.workflow-steps a:hover, .workflow-steps a.is-active { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.workflow-steps span { display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 999px; background: var(--surface-2); font-size: .7rem; }
+.workflow-steps .is-active span { background: var(--accent); color: var(--on-accent); }
+
+.analytics-explain {
+  margin: -.4rem 0 1rem; padding: .75rem 1rem; border-left: 3px solid var(--accent);
+  color: var(--muted); background: color-mix(in srgb, var(--surface-2) 60%, transparent); font-size: .84rem;
+}
+.analytics-explain strong { color: var(--text); }
+
+@media (max-width: 720px) {
+  .dashboard-focus { align-items: stretch; flex-direction: column; padding: 1rem; }
+  .dashboard-focus-actions { justify-content: stretch; }
+  .dashboard-focus-actions .btn { flex: 1 1 12rem; }
+  .profile-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 420px) {
+  .profile-progress { grid-template-columns: 1fr; }
+  .workflow-steps a { font-size: .75rem; padding-inline: .6rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;

@@ -29,6 +29,13 @@
     <a href="#docs">Dokumente <span class="subnav-count">{{.DocCount}}</span></a>
   </nav>
 
+  <section class="profile-progress" aria-label="Profilfortschritt">
+    <a class="profile-progress-item" href="#stammdaten"><span class="profile-progress-dot ok">✓</span><span><strong>Stammdaten</strong><small>Grundprofil</small></span></a>
+    <a class="profile-progress-item" href="#career"><span class="profile-progress-dot {{if gt .CareerCount 0}}ok{{end}}">{{if gt .CareerCount 0}}✓{{else}}2{{end}}</span><span><strong>Werdegang</strong><small>{{.CareerCount}} Einträge</small></span></a>
+    <a class="profile-progress-item" href="#docs"><span class="profile-progress-dot {{if gt .DocCount 0}}ok{{end}}">{{if gt .DocCount 0}}✓{{else}}3{{end}}</span><span><strong>Dokumente</strong><small>{{.DocCount}} PDFs</small></span></a>
+    <a class="profile-progress-item" href="#refs"><span class="profile-progress-dot {{if gt (len .Refs) 0}}ok{{end}}">{{if gt (len .Refs) 0}}✓{{else}}4{{end}}</span><span><strong>Referenzen</strong><small>{{len .Refs}} hinterlegt</small></span></a>
+  </section>
+
   <div class="card" id="stammdaten">
     <div class="card-head">
       <div>
