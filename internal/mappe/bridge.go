@@ -85,7 +85,8 @@ func ptrOrNil(s string) *string {
 	return &v
 }
 
-// ToNextSnapshot converts the Go publish snapshot into the Next.js MappeSnapshot shape.
+// ToNextSnapshot converts the Go publication snapshot into the exact JSON shape
+// consumed by the embedded JavaScript renderer.
 func ToNextSnapshot(snap models.MappeSnapshot, token string, preview bool) nextSnapshot {
 	tmpl := snap.Template
 	if tmpl == "" {
@@ -222,7 +223,8 @@ func ensureRenderJS() (dir string, err error) {
 	return jsDir, jsErr
 }
 
-// RenderWithOptions renders via the embedded Next.js mappe.ts bundle.
+// RenderWithOptions renders via the embedded JavaScript bundle. Rendering is
+// bounded by a timeout because it runs an external Node.js process.
 func RenderWithOptions(snap models.MappeSnapshot, token, baseURL string, preview bool) (string, error) {
 	dir, err := ensureRenderJS()
 	if err != nil {
@@ -262,6 +264,8 @@ func RenderWithOptions(snap models.MappeSnapshot, token, baseURL string, preview
 	return html, nil
 }
 
+// CheckRenderer verifies that Node.js and the embedded renderer assets are
+// available without rendering a user document.
 func CheckRenderer() error {
 	_, err := ensureRenderJS()
 	return err

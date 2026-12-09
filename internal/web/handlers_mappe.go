@@ -202,6 +202,8 @@ func findSnapshotFile(dir, prefix string) string {
 }
 
 func (s *Server) persistPublish(u *models.User, p *models.Profile, rotate bool) (string, error) {
+	// Build and render into a private revision first. The active revision is
+	// switched in SQLite only after every referenced file has been copied.
 	s.publishMu.Lock()
 	defer s.publishMu.Unlock()
 	snap, err := s.buildSnapshot(u, p)

@@ -36,6 +36,8 @@ type DocMeta struct {
 	SortOrder int    `json:"sort_order"`
 }
 
+// Export writes a self-contained profile archive. Missing referenced media is
+// treated as an error so an apparently successful backup is never incomplete.
 func Export(store *db.Store, userID int64, w io.Writer) error {
 	p, err := store.ProfileByUserID(userID)
 	if err != nil || p == nil {
@@ -144,6 +146,8 @@ const maxArchiveBytes int64 = 256 << 20
 
 var importMu sync.Mutex
 
+// Import validates the complete archive and stages all media before optionally
+// replacing the profile. With confirm=false it performs a dry run only.
 func Import(store *db.Store, userID int64, r io.ReaderAt, size int64, confirm bool) (*Payload, error) {
 	if size > maxArchiveBytes {
 		return nil, fmt.Errorf("ZIP ist zu groß")

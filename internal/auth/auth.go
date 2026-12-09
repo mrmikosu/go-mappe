@@ -29,6 +29,8 @@ type Manager struct {
 	TTL    time.Duration
 }
 
+// NewManager creates a session manager. The secret must be stable for the
+// lifetime of existing sessions; changing it invalidates every session.
 func NewManager(secret string) (*Manager, error) {
 	if len(secret) < 16 {
 		return nil, errors.New("SESSION_SECRET must be at least 16 characters")
@@ -36,20 +38,25 @@ func NewManager(secret string) (*Manager, error) {
 	return &Manager{Secret: []byte(secret), TTL: 12 * time.Hour}, nil
 }
 
+// HashPassword produces the bcrypt representation stored for a user account.
 func HashPassword(pw string) (string, error) {
 	b, err := bcrypt.GenerateFromPassword([]byte(pw), 12)
 	return string(b), err
 }
 
+// CheckPassword verifies a plaintext password without exposing bcrypt errors to
+// callers, which keeps login failures indistinguishable.
 func CheckPassword(hash, pw string) bool {
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(pw)) == nil
 }
 
+// HashToken derives the database-safe lookup value for a public token.
 func HashToken(pepper, token string) string {
 	sum := sha256.Sum256([]byte(pepper + "|" + token))
 	return hex.EncodeToString(sum[:])
 }
 
+// NewToken creates an unguessable URL-safe token for a publication or QR code.
 func NewToken() (string, error) {
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {

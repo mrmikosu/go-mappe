@@ -59,6 +59,8 @@ func (s *Server) requestPolicy(next http.Handler) http.Handler {
 	})
 }
 
+// postLimit returns the maximum request size for a route. Upload routes have
+// explicit budgets; ordinary state-changing requests receive a small default.
 func postLimit(path string) int64 {
 	switch path {
 	case "/api/dwell":

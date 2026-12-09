@@ -159,6 +159,8 @@ func (s *Server) saveProofFromForm(r *http.Request, profileID, appID int64, fiel
 }
 
 func (s *Server) handleApplicationsGet(w http.ResponseWriter, r *http.Request) {
+	// The page intentionally loads all application aggregates once so filtering,
+	// cards, pipeline and the edit view remain instant client-side operations.
 	u := s.currentUser(r)
 	p, _ := s.Store.ProfileByUserID(u.ID)
 	apps, _ := s.Store.ListApplications(p.ID)
