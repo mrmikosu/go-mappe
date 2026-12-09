@@ -1593,10 +1593,29 @@ button, .btn, input, select, textarea, summary, .chip-link {
 }
 .analytics-explain strong { color: var(--text); }
 
+.application-flow {
+  display: flex; align-items: center; gap: .55rem; margin: -.25rem 0 1rem;
+  padding: .8rem 1rem; border: 1px solid var(--border); border-radius: var(--r);
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+}
+.application-flow-step { display: flex; align-items: center; gap: .45rem; min-width: 0; color: var(--muted); }
+.application-flow-step span {
+  display: grid; place-items: center; width: 1.55rem; height: 1.55rem; flex: 0 0 auto;
+  border: 1px solid var(--border); border-radius: 999px; font-size: .72rem; font-weight: 700;
+}
+.application-flow-step strong, .application-flow-step small { display: block; white-space: nowrap; }
+.application-flow-step strong { color: var(--text); font-size: .78rem; }
+.application-flow-step small { margin-top: .08rem; font-size: .68rem; }
+.application-flow-step.is-active span { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.application-flow-line { height: 1px; min-width: 1.1rem; flex: 1 1 auto; background: var(--border); }
+
 @media (max-width: 720px) {
   .dashboard-focus { align-items: stretch; flex-direction: column; padding: 1rem; }
   .dashboard-focus-actions { justify-content: stretch; }
   .dashboard-focus-actions .btn { flex: 1 1 12rem; }
+  .application-flow { align-items: stretch; flex-direction: column; gap: .35rem; }
+  .application-flow-step { padding: .2rem 0; }
+  .application-flow-line { width: 1px; height: .45rem; min-width: 0; margin-left: .75rem; flex: 0 0 auto; }
   .profile-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
