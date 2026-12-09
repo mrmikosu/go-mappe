@@ -3,6 +3,7 @@
   var obj = document.getElementById('card-preview');
   var loading = document.getElementById('pdf-preview-loading');
   var openBtn = document.getElementById('pdf-open-btn');
+  var refreshBtn = document.getElementById('pdf-refresh-btn');
   var modeInput = document.getElementById('print_mode');
   var tmplInput = document.getElementById('template_id');
   var gridColor = document.getElementById('template-grid-color');
@@ -122,7 +123,10 @@
         if (loading) loading.hidden = true;
         if (lastUrl) URL.revokeObjectURL(lastUrl);
         lastUrl = URL.createObjectURL(b);
+        // Set both the DOM property and attribute. This avoids browser-specific
+        // differences in how <object> reloads a newly created blob URL.
         obj.data = lastUrl;
+        obj.setAttribute('data', lastUrl);
         if (openBtn) {
           openBtn.href = lastUrl;
           openBtn.hidden = false;
@@ -131,7 +135,7 @@
       })
       .catch(function(err){
         if (err.name !== 'AbortError' && loading && pending === controller) {
-          loading.textContent = err.message || 'Vorschau konnte nicht erstellt werden.';
+          loading.textContent = (err.message || 'Vorschau konnte nicht erstellt werden.') + ' Bitte erneut versuchen.';
           loading.hidden = false;
         }
       });
@@ -152,6 +156,7 @@
   });
   form.addEventListener('change', schedule);
   form.addEventListener('input', function(e){ if (e.target.type === 'color') schedule(); });
+  if (refreshBtn) refreshBtn.addEventListener('click', refresh);
   var logoMode = form.elements.qr_logo_mode;
   var logoInput = form.elements.qr_logo;
   var gradient = form.elements.qr_gradient;

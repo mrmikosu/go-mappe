@@ -294,10 +294,13 @@
           <h2>Kartenvorschau</h2>
           <p class="muted tiny">Aktualisiert sich automatisch bei Format- oder Vorlagen-Wechsel.</p>
         </div>
-        <a id="pdf-open-btn" class="btn secondary sm" href="#" target="_blank" rel="noopener" hidden>PDF öffnen ↗</a>
+        <div class="preview-toolbar-actions">
+          <button type="button" class="btn secondary sm" id="pdf-refresh-btn">Vorschau aktualisieren</button>
+          <a id="pdf-open-btn" class="btn secondary sm" href="#" target="_blank" rel="noopener" hidden>PDF öffnen ↗</a>
+        </div>
       </div>
       <div class="preview-frame-wrap" style="min-height:460px">
-        <div id="pdf-preview-loading" class="preview-loading">PDF-Vorschau wird erstellt…</div>
+        <div id="pdf-preview-loading" class="preview-loading" role="status" aria-live="polite">PDF-Vorschau wird erstellt…</div>
         <object id="card-preview" class="pdf-preview" type="application/pdf" data="">
           <p class="muted" style="padding:1.5rem">PDF-Vorschau im Browser nicht verfügbar. Nutzen Sie oben „PDF öffnen ↗“.</p>
         </object>

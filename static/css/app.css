@@ -766,6 +766,7 @@ code {
 .section-row .check-label { flex: 1; margin: 0; font-weight: 500; }
 
 .preview-toolbar { display: flex; gap: .45rem; margin-bottom: .75rem; flex-wrap: wrap; align-items: center; }
+.preview-toolbar-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .45rem; }
 .preview-toolbar .is-active {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
