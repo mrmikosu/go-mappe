@@ -1,0 +1,198 @@
+{{define "applications_media.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  {{template "head" .}}
+  <title>Bewerbungs-Medien · Bewerbungen</title>
+</head>
+<body>
+<div class="app-shell">
+  {{template "nav" .}}
+  <main class="wrap">
+  {{if .Flash}}<div class="flash"><span>{{.Flash}}</span></div>{{end}}
+
+  <header class="page-header page-header-row">
+    <div>
+      <p class="page-eyebrow">Bewerbungen</p>
+      <h1>Bewerbungs-Medien &amp; Unterlagen</h1>
+      <p class="page-desc">Alle für Ihre Bewerbungen relevanten Fotos, Videos, PDFs, Druckkarten, QR-Codes und Amt-Belege direkt verknüpft.</p>
+    </div>
+    <div class="page-actions no-print">
+      {{if .PublicURL}}<a class="btn secondary" href="{{.PublicURL}}" target="_blank" rel="noopener">Live-Mappe öffnen ↗</a>{{end}}
+      <a class="btn secondary" href="/app/settings/backup">Gesamtes Backup (ZIP) ↓</a>
+    </div>
+  </header>
+
+  {{template "app_subnav" .}}
+
+  <div class="media-hub-grid">
+    <div class="card" style="margin-bottom:0">
+      <div class="card-head">
+        <div>
+          <h2>Bewerbungsfoto</h2>
+          <p class="muted">Wird in Mappe und auf Druckkarten genutzt.</p>
+        </div>
+        <a class="text-link" href="/app/profil#stammdaten">Im Profil ändern →</a>
+      </div>
+      {{if .Profile.PhotoPath}}
+      <div class="row" style="gap:1rem;align-items:center">
+        <img src="/app/media/photo?v={{.Profile.UpdatedAt.Unix}}" alt="Bewerbungsfoto" style="width:96px;height:96px;object-fit:cover;border-radius:12px;border:1px solid var(--border)"/>
+        <div class="stack" style="gap:.45rem">
+          <span class="status-pill ok">Aktiv</span>
+          <a class="btn secondary sm" href="/app/media/photo" target="_blank" rel="noopener">Vollbild öffnen ↗</a>
+        </div>
+      </div>
+      {{else}}
+      <p class="muted">Kein Bewerbungsfoto hinterlegt. <a href="/app/profil#stammdaten">Foto hochladen →</a></p>
+      {{end}}
+    </div>
+
+    <div class="card" style="margin-bottom:0">
+      <div class="card-head">
+        <div>
+          <h2>Video-Bewerbung</h2>
+          <p class="muted">CRT-Fernseher in der digitalen Mappe.</p>
+        </div>
+        <a class="text-link" href="/app/profil#video">Verwalten →</a>
+      </div>
+      {{if .Profile.VideoPath}}
+      <video class="video-preview" controls playsinline preload="metadata" src="/app/media/video?v={{.Profile.UpdatedAt.Unix}}" style="margin:0 0 .65rem"></video>
+      <div class="row" style="gap:.5rem">
+        <span class="status-pill ok">{{.Profile.VideoMime}}</span>
+        <a class="btn secondary sm" href="/app/mappe#veroeffentlichung">CRT-Look in Mappe testen →</a>
+      </div>
+      {{else}}
+      <p class="muted">Kein Video hinterlegt. <a href="/app/profil#video">Video hochladen →</a></p>
+      {{end}}
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:1.1rem">
+    <div class="card-head">
+      <div>
+        <h2>Bewerbungs-PDFs ({{len .Docs}})</h2>
+        <p class="muted">Lebenslauf, Zeugnisse &amp; Zertifikate – direkt ansehen, herunterladen oder im Profil sortieren.</p>
+      </div>
+      <a class="text-link" href="/app/profil#docs">PDFs im Profil verwalten →</a>
+    </div>
+    {{if .Docs}}
+    <ul class="analytics-list compact">
+      {{range .Docs}}
+      <li>
+        <div>
+          <strong>{{.Title}}</strong>
+          <div class="muted tiny">PDF · Mappe-Reihenfolge #{{add .SortOrder 1}}</div>
+        </div>
+        <div class="row">
+          <a class="btn secondary sm" href="/app/media/doc/{{.ID}}" target="_blank" rel="noopener">Ansehen ↗</a>
+          <a class="btn secondary sm" href="/app/media/doc/{{.ID}}?download=1">Download ↓</a>
+        </div>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="muted" style="margin:0">Noch keine PDFs vorhanden. <a href="/app/profil#docs">Lebenslauf hochladen →</a></p>
+    {{end}}
+  </div>
+
+  <div class="grid grid-2" style="margin-top:1.1rem">
+    <div class="card" style="margin-bottom:0">
+      <div class="card-head">
+        <div>
+          <h2>Druckkarten &amp; QR-Codes</h2>
+          <p class="muted">{{len .Cards}} Serien · {{len .QRs}} QR-Codes verknüpfbar mit Bewerbungen.</p>
+        </div>
+        <a class="text-link" href="/app/kurzinfos">Druckkarten →</a>
+      </div>
+      {{if .Cards}}
+      <ul class="analytics-list compact">
+        {{range .Cards}}
+        <li>
+          <div>
+            <strong>{{.Title}}</strong>
+            <div class="muted tiny">{{.Quantity}} Exemplare · {{.PrintSize}}</div>
+          </div>
+          <div class="row">
+            {{if .PDFPath}}<a class="btn secondary sm" href="/app/kurzinfos/{{.ID}}/pdf" target="_blank" rel="noopener">PDF ↗</a>{{end}}
+            <a class="btn secondary sm" href="/app/qr?serie={{.ID}}">QR-Codes</a>
+          </div>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="muted" style="margin:0">Noch keine Druckkarten-Serien erstellt. <a href="/app/kurzinfos">Serie anlegen →</a></p>
+      {{end}}
+    </div>
+
+    <div class="card" style="margin-bottom:0">
+      <div class="card-head">
+        <div>
+          <h2>Referenzen &amp; Logos ({{len .Refs}})</h2>
+          <p class="muted">Empfehlungen aus dem Profil.</p>
+        </div>
+        <a class="text-link" href="/app/profil#refs">Im Profil verwalten →</a>
+      </div>
+      {{if .Refs}}
+      <ul class="analytics-list compact">
+        {{range .Refs}}
+        <li>
+          <div class="row" style="gap:.65rem;flex-wrap:nowrap">
+            {{if .LogoPath}}
+            <img src="/app/media/ref/{{.ID}}" alt="" style="width:36px;height:36px;object-fit:contain;border-radius:6px;border:1px solid var(--border);background:var(--surface-2)"/>
+            {{end}}
+            <div>
+              <strong>{{.Name}}</strong>
+              {{if .Role}}<div class="muted tiny">{{.Role}}</div>{{end}}
+            </div>
+          </div>
+          {{if .URL}}<a class="btn secondary sm" href="{{.URL}}" target="_blank" rel="noopener">Link ↗</a>{{end}}
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="muted" style="margin:0">Keine Referenzen hinterlegt.</p>
+      {{end}}
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:1.1rem">
+    <div class="card-head">
+      <div>
+        <h2>Amt-Belege &amp; Bewerbungs-Screenshots ({{.ProofCount}})</h2>
+        <p class="muted">Alle hochgeladenen Screenshots und Eingangsbestätigungen über sämtliche Bewerbungen hinweg.</p>
+      </div>
+      <a class="btn secondary sm" href="/app/bewerbungen">Zur Bewerbungsliste →</a>
+    </div>
+    {{if .Proofs}}
+    <div class="proof-grid">
+      {{range .Proofs}}
+      <div class="proof-item">
+        {{if .Proof.IsImage}}
+        <a href="/app/bewerbungen/proof/{{.Proof.ID}}" target="_blank" rel="noopener">
+          <img class="proof-thumb" src="/app/bewerbungen/proof/{{.Proof.ID}}" alt="{{.Proof.Title}}" loading="lazy"/>
+        </a>
+        {{else}}
+        <a class="proof-pdf-badge" href="/app/bewerbungen/proof/{{.Proof.ID}}" target="_blank" rel="noopener">PDF</a>
+        {{end}}
+        <div class="proof-meta">
+          <strong class="tiny">{{.Proof.Title}}</strong>
+          <div class="muted tiny">{{.Company}} · {{.Position}}</div>
+          <div class="row" style="gap:.45rem;margin-top:.25rem">
+            <a class="text-link subtle tiny" href="/app/bewerbungen/proof/{{.Proof.ID}}" target="_blank" rel="noopener">Ansehen</a>
+            <a class="text-link subtle tiny" href="/app/bewerbungen/proof/{{.Proof.ID}}?download=1">Download</a>
+            <a class="text-link subtle tiny" href="/app/bewerbungen?edit={{.AppID}}">Bewerbung</a>
+          </div>
+        </div>
+      </div>
+      {{end}}
+    </div>
+    {{else}}
+    <p class="muted" style="margin:0">Noch keine Screenshots oder PDF-Belege hochgeladen.</p>
+    {{end}}
+  </div>
+  </main>
+  {{template "footer" .}}
+</div>
+</body>
+</html>
+{{end}}

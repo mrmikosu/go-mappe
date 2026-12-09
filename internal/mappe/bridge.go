@@ -2,6 +2,7 @@ package mappe
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/mrmikosu/bewerber-portal/go-mappe/internal/models"
 )
@@ -51,28 +53,28 @@ type nextSection struct {
 
 // nextSnapshot is the exact JSON shape expected by src/lib/mappe.ts.
 type nextSnapshot struct {
-	FirstName   string       `json:"firstName"`
-	LastName    string       `json:"lastName"`
-	Headline    *string      `json:"headline,omitempty"`
-	ClaimQuote  *string      `json:"claimQuote,omitempty"`
-	Skills      []string     `json:"skills,omitempty"`
-	Email       string       `json:"email"`
-	Phone       *string      `json:"phone,omitempty"`
-	City        *string      `json:"city,omitempty"`
-	Street      *string      `json:"street,omitempty"`
-	PostalCode  *string      `json:"postalCode,omitempty"`
-	Country     *string      `json:"country,omitempty"`
-	ShortBio    *string      `json:"shortBio,omitempty"`
-	LinkedinURL *string      `json:"linkedinUrl,omitempty"`
-	WebsiteURL  *string      `json:"websiteUrl,omitempty"`
-	Careers     []nextCareer `json:"careers"`
-	References  []nextRef    `json:"references,omitempty"`
-	HasPhoto    bool         `json:"hasPhoto"`
-	HasVideo    bool         `json:"hasVideo"`
-	VideoCRT    *bool        `json:"videoCrt,omitempty"`
-	Template    string       `json:"template"`
+	FirstName   string        `json:"firstName"`
+	LastName    string        `json:"lastName"`
+	Headline    *string       `json:"headline,omitempty"`
+	ClaimQuote  *string       `json:"claimQuote,omitempty"`
+	Skills      []string      `json:"skills,omitempty"`
+	Email       string        `json:"email"`
+	Phone       *string       `json:"phone,omitempty"`
+	City        *string       `json:"city,omitempty"`
+	Street      *string       `json:"street,omitempty"`
+	PostalCode  *string       `json:"postalCode,omitempty"`
+	Country     *string       `json:"country,omitempty"`
+	ShortBio    *string       `json:"shortBio,omitempty"`
+	LinkedinURL *string       `json:"linkedinUrl,omitempty"`
+	WebsiteURL  *string       `json:"websiteUrl,omitempty"`
+	Careers     []nextCareer  `json:"careers"`
+	References  []nextRef     `json:"references,omitempty"`
+	HasPhoto    bool          `json:"hasPhoto"`
+	HasVideo    bool          `json:"hasVideo"`
+	VideoCRT    *bool         `json:"videoCrt,omitempty"`
+	Template    string        `json:"template"`
 	Sections    []nextSection `json:"sections"`
-	Documents   []nextDoc    `json:"documents"`
+	Documents   []nextDoc     `json:"documents"`
 }
 
 func ptrOrNil(s string) *string {
@@ -196,8 +198,8 @@ func ensureRenderJS() (dir string, err error) {
 			jsErr = fmt.Errorf("node required to render Mappe templates: %w", err)
 			return
 		}
-		dir = filepath.Join(os.TempDir(), "go-mappe-render-js")
-		if err = os.MkdirAll(dir, 0o755); err != nil {
+		dir, err = os.MkdirTemp("", "go-mappe-render-js-")
+		if err != nil {
 			jsErr = err
 			return
 		}
@@ -236,7 +238,9 @@ func RenderWithOptions(snap models.MappeSnapshot, token, baseURL string, preview
 	if err != nil {
 		return "", err
 	}
-	cmd := exec.Command(nodePath, filepath.Join(dir, "render-cli.mjs"))
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, nodePath, filepath.Join(dir, "render-cli.mjs"))
 	cmd.Stdin = bytes.NewReader(body)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -248,5 +252,17 @@ func RenderWithOptions(snap models.MappeSnapshot, token, baseURL string, preview
 		}
 		return "", fmt.Errorf("mappe render: %s", msg)
 	}
-	return stdout.String(), nil
+	html := stdout.String()
+	if preview && snap.HasPhoto {
+		html = injectPreviewPhoto(html)
+	}
+	if preview && snap.HasVideo {
+		html = injectPreviewVideo(html)
+	}
+	return html, nil
+}
+
+func CheckRenderer() error {
+	_, err := ensureRenderJS()
+	return err
 }

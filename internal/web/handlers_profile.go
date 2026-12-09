@@ -1,10 +1,13 @@
 package web
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -23,7 +26,20 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	refs, _ := s.Store.ListReferences(p.ID)
 	cards, _ := s.Store.ListShortCards(p.ID)
 	qrs, _ := s.Store.ListQRs(p.ID)
+	apps, _ := s.Store.ListApplications(p.ID)
 	bundle, _ := s.Store.AnalyticsBundle(p.ID)
+	today := time.Now().Format("2006-01-02")
+	soon := time.Now().AddDate(0, 0, 14).Format("2006-01-02")
+	var dueApps, upcomingApps, needsFollowUp []models.Application
+	for _, a := range apps {
+		if isFollowUpDue(a, today) {
+			dueApps = append(dueApps, a)
+		} else if a.FollowUpAt != "" && a.FollowUpAt > today && a.FollowUpAt <= soon && (a.Status == "entwurf" || a.Status == "beworben" || a.Status == "gespraech") {
+			upcomingApps = append(upcomingApps, a)
+		} else if a.FollowUpAt == "" && (a.Status == "entwurf" || a.Status == "beworben" || a.Status == "gespraech") {
+			needsFollowUp = append(needsFollowUp, a)
+		}
+	}
 	var publicURL string
 	stale := false
 	if pub != nil {
@@ -41,6 +57,34 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		if q.RecipientName != "" {
 			assigned++
 		}
+	}
+	type qualityIssue struct {
+		Label  string
+		Detail string
+		Href   string
+		CTA    string
+	}
+	var quality []qualityIssue
+	if strings.TrimSpace(p.FirstName) == "" || strings.TrimSpace(p.LastName) == "" {
+		quality = append(quality, qualityIssue{"Name ergänzen", "Vor- und Nachname erscheinen auf der öffentlichen Mappe.", "/app/profil", "Profil öffnen"})
+	}
+	if strings.TrimSpace(p.Headline) == "" {
+		quality = append(quality, qualityIssue{"Positionierung ergänzen", "Eine klare Headline macht den ersten Eindruck verständlich.", "/app/profil", "Headline pflegen"})
+	}
+	if strings.TrimSpace(p.ShortBio) == "" {
+		quality = append(quality, qualityIssue{"Kurz-Bio ergänzen", "Eine kurze Einordnung hilft beim schnellen Lesen der Mappe.", "/app/profil", "Bio pflegen"})
+	}
+	if len(parseSkills(p.SkillsJSON)) < 3 {
+		quality = append(quality, qualityIssue{"Kompetenzen ergänzen", "Mindestens drei relevante Kompetenzen empfehlen sich für die Mappe.", "/app/profil", "Kompetenzen pflegen"})
+	}
+	if len(careers) == 0 {
+		quality = append(quality, qualityIssue{"Werdegang ergänzen", "Mindestens eine Station oder Ausbildung fehlt noch.", "/app/profil", "Werdegang pflegen"})
+	}
+	if len(docs) == 0 {
+		quality = append(quality, qualityIssue{"Unterlage hinzufügen", "Ein Lebenslauf oder eine Arbeitsprobe macht die Mappe greifbarer.", "/app/profil", "PDF hinzufügen"})
+	}
+	if strings.TrimSpace(u.Email) == "" && strings.TrimSpace(p.Phone) == "" {
+		quality = append(quality, qualityIssue{"Kontakt ergänzen", "Mindestens eine Kontaktmöglichkeit sollte öffentlich freigegeben werden.", "/app/profil", "Kontakt pflegen"})
 	}
 	type step struct {
 		Done   bool
@@ -65,7 +109,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			Detail: fmt.Sprintf("%d Stationen%s", len(careers), photoNote), Href: "/app/profil", CTA: "Profil öffnen"},
 		{Done: len(docs) > 0 || p.VideoPath != "", Label: "Unterlagen (PDF) oder Video ergänzen",
 			Detail: fmt.Sprintf("%d PDFs%s", len(docs), videoNote), Href: "/app/profil", CTA: "Medien prüfen"},
-		{Done: pub != nil, Label: "Bewerbungsmappe veröffentlichen", Detail: pubDetail, Href: "/app/mappe/veroeffentlichen", CTA: pubCTA},
+		{Done: pub != nil, Label: "Bewerbungsmappe veröffentlichen", Detail: pubDetail, Href: "/app/mappe#veroeffentlichung", CTA: pubCTA},
 		{Done: readyCards > 0, Label: "Druckkarten-Serie mit QR drucken",
 			Detail: fmt.Sprintf("%d fertige Serien · %d QR-Codes", readyCards, len(qrs)), Href: "/app/kurzinfos", CTA: "Druckkarten"},
 	}
@@ -78,9 +122,13 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	s.page(w, r, "dashboard.html", map[string]any{
 		"User": u, "Profile": p, "Pub": pub, "PublicURL": publicURL, "Stale": stale,
 		"Scans": bundle.TotalScans, "Sessions": bundle.SessionCount, "DocClicks": bundle.DocViews + bundle.DocDownloads,
-		"QRCount": len(qrs), "AssignedQR": assigned,
+		"QRCount": len(qrs), "AssignedQR": assigned, "AppCount": len(apps),
+		"DueFollowUps": dueApps, "UpcomingFollowUps": upcomingApps, "DueCount": len(dueApps),
+		"NeedsFollowUp": needsFollowUp,
+		"Today":         today, "StatusLabels": appStatusLabels,
 		"CareerCount": len(careers), "RefCount": len(refs), "Steps": steps, "DoneSteps": doneSteps,
 		"NeedsOnboarding": u.OnboardingCompletedAt == nil,
+		"QualityIssues":   quality, "QualityScore": 7 - len(quality),
 	})
 }
 
@@ -119,6 +167,26 @@ func (s *Server) handleMediaRef(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, s.Store.AbsUpload(ref.LogoPath))
 }
 
+func (s *Server) handleMediaDoc(w http.ResponseWriter, r *http.Request) {
+	u := s.currentUser(r)
+	p, _ := s.Store.ProfileByUserID(u.ID)
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	docs, _ := s.Store.ListDocuments(p.ID)
+	for _, d := range docs {
+		if d.ID == id && d.FilePath != "" {
+			w.Header().Set("Content-Type", "application/pdf")
+			cd := "inline"
+			if r.URL.Query().Get("download") == "1" {
+				cd = "attachment"
+			}
+			w.Header().Set("Content-Disposition", fmt.Sprintf(`%s; filename="%s.pdf"`, cd, strings.ReplaceAll(d.Title, `"`, "")))
+			http.ServeFile(w, r, s.Store.AbsUpload(d.FilePath))
+			return
+		}
+	}
+	http.NotFound(w, r)
+}
+
 func (s *Server) handleProfileGet(w http.ResponseWriter, r *http.Request) {
 	u := s.currentUser(r)
 	p, _ := s.Store.ProfileByUserID(u.ID)
@@ -131,8 +199,82 @@ func (s *Server) handleProfileGet(w http.ResponseWriter, r *http.Request) {
 	s.page(w, r, "profile.html", map[string]any{
 		"User": u, "Profile": p, "Careers": careers, "Docs": docs, "Refs": refs,
 		"Skills": strings.Join(skills, ", "), "EditCareerID": editCareer, "EditRefID": editRef,
-		"CareerCount": len(careers), "DocCount": len(docs),
+		"CareerCount": len(careers), "DocCount": len(docs), "RefCount": len(refs),
 	})
+}
+
+func sanitizeHTTPURL(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	if !strings.Contains(s, "://") {
+		s = "https://" + s
+	}
+	u, err := url.Parse(s)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return ""
+	}
+	return u.String()
+}
+
+func sniffFileHead(f multipart.File) ([]byte, error) {
+	buf := make([]byte, 512)
+	n, err := io.ReadFull(f, buf)
+	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+		return nil, err
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
+	return buf[:n], nil
+}
+
+func writeMultipartFile(f multipart.File, abs string) (int64, error) {
+	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+		return 0, err
+	}
+	out, err := os.Create(abs)
+	if err != nil {
+		return 0, err
+	}
+	n, copyErr := io.Copy(out, f)
+	closeErr := out.Close()
+	if copyErr != nil {
+		_ = os.Remove(abs)
+		return 0, copyErr
+	}
+	if closeErr != nil {
+		_ = os.Remove(abs)
+		return 0, closeErr
+	}
+	return n, nil
+}
+
+func detectImageExt(head []byte) (string, bool) {
+	ct := http.DetectContentType(head)
+	switch ct {
+	case "image/jpeg":
+		return ".jpg", true
+	case "image/png":
+		return ".png", true
+	case "image/webp":
+		return ".webp", true
+	default:
+		return "", false
+	}
+}
+
+func isValidVideoHead(ext string, head []byte) bool {
+	ct := http.DetectContentType(head)
+	if strings.HasPrefix(ct, "video/") {
+		return true
+	}
+	// QuickTime .mov / ISO BMFF containers start with size + "ftyp".
+	if (ext == ".mp4" || ext == ".mov") && len(head) >= 8 && bytes.Equal(head[4:8], []byte("ftyp")) {
+		return true
+	}
+	return false
 }
 
 func (s *Server) handleProfilePost(w http.ResponseWriter, r *http.Request) {
@@ -150,8 +292,8 @@ func (s *Server) handleProfilePost(w http.ResponseWriter, r *http.Request) {
 	p.Street = strings.TrimSpace(r.FormValue("street"))
 	p.PostalCode = strings.TrimSpace(r.FormValue("postal_code"))
 	p.Country = strings.TrimSpace(r.FormValue("country"))
-	p.LinkedInURL = strings.TrimSpace(r.FormValue("linkedin_url"))
-	p.WebsiteURL = strings.TrimSpace(r.FormValue("website_url"))
+	p.LinkedInURL = sanitizeHTTPURL(r.FormValue("linkedin_url"))
+	p.WebsiteURL = sanitizeHTTPURL(r.FormValue("website_url"))
 	b, _ := json.Marshal(splitSkills(r.FormValue("skills")))
 	p.SkillsJSON = string(b)
 	if err := s.Store.SaveProfile(p); err != nil {
@@ -168,31 +310,31 @@ func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Upload zu groß", 400)
 		return
 	}
-	file, hdr, err := r.FormFile("photo")
+	file, _, err := r.FormFile("photo")
 	if err != nil {
 		s.flashRedirect(w, r, "/app/profil", "Kein Foto gewählt.")
 		return
 	}
 	defer file.Close()
-	ext := strings.ToLower(filepath.Ext(hdr.Filename))
-	if ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".webp" {
-		s.flashRedirect(w, r, "/app/profil", "Nur JPG/PNG/WebP.")
-		return
-	}
-	dir := filepath.Join(s.Store.UploadDir, fmt.Sprintf("p%d", p.ID))
-	_ = os.MkdirAll(dir, 0o755)
-	abs := filepath.Join(dir, "photo"+ext)
-	out, err := os.Create(abs)
+	head, err := sniffFileHead(file)
 	if err != nil {
-		http.Error(w, err.Error(), 500)
+		http.Error(w, err.Error(), 400)
 		return
 	}
-	defer out.Close()
-	if _, err := io.Copy(out, file); err != nil {
+	ext, ok := detectImageExt(head)
+	if !ok {
+		s.flashRedirect(w, r, "/app/profil", "Nur gültige JPG-, PNG- oder WebP-Bilder erlaubt.")
+		return
+	}
+	abs := filepath.Join(s.Store.UploadDir, fmt.Sprintf("p%d", p.ID), "photo"+ext)
+	if _, err := writeMultipartFile(file, abs); err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
 	rel, _ := s.Store.RelPath(abs)
+	if p.PhotoPath != "" && p.PhotoPath != rel {
+		_ = os.Remove(s.Store.AbsUpload(p.PhotoPath))
+	}
 	p.PhotoPath = rel
 	_ = s.Store.SaveProfile(p)
 	s.flashRedirect(w, r, "/app/profil", "Foto gespeichert.")
@@ -223,7 +365,7 @@ func (s *Server) handleVideoUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 	ext := strings.ToLower(filepath.Ext(hdr.Filename))
-	mime := "video/mp4"
+	mime := ""
 	switch ext {
 	case ".mp4":
 		mime = "video/mp4"
@@ -235,20 +377,20 @@ func (s *Server) handleVideoUpload(w http.ResponseWriter, r *http.Request) {
 		s.flashRedirect(w, r, "/app/profil", "Nur MP4/WebM/MOV.")
 		return
 	}
-	dir := filepath.Join(s.Store.UploadDir, fmt.Sprintf("p%d", p.ID))
-	_ = os.MkdirAll(dir, 0o755)
-	abs := filepath.Join(dir, "video"+ext)
-	out, err := os.Create(abs)
-	if err != nil {
-		http.Error(w, err.Error(), 500)
+	head, err := sniffFileHead(file)
+	if err != nil || !isValidVideoHead(ext, head) {
+		s.flashRedirect(w, r, "/app/profil#video", "Ungültige Videodatei (MP4/WebM/MOV erwartet).")
 		return
 	}
-	defer out.Close()
-	if _, err := io.Copy(out, file); err != nil {
+	abs := filepath.Join(s.Store.UploadDir, fmt.Sprintf("p%d", p.ID), "video"+ext)
+	if _, err := writeMultipartFile(file, abs); err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
 	rel, _ := s.Store.RelPath(abs)
+	if p.VideoPath != "" && p.VideoPath != rel {
+		_ = os.Remove(s.Store.AbsUpload(p.VideoPath))
+	}
 	p.VideoPath = rel
 	p.VideoMime = mime
 	_ = s.Store.SaveProfile(p)
@@ -397,7 +539,7 @@ func (s *Server) handleRefAdd(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	ref := &models.Reference{
 		ProfileID: p.ID, Name: strings.TrimSpace(r.FormValue("name")),
-		Role: strings.TrimSpace(r.FormValue("role")), URL: strings.TrimSpace(r.FormValue("url")),
+		Role: strings.TrimSpace(r.FormValue("role")), URL: sanitizeHTTPURL(r.FormValue("url")),
 		SortOrder: len(refs),
 	}
 	if ref.Name == "" {
@@ -418,6 +560,35 @@ func (s *Server) handleRefUpdate(w http.ResponseWriter, r *http.Request) {
 		s.flashRedirect(w, r, "/app/profil#refs", "Referenz nicht gefunden.")
 		return
 	}
+	action := r.FormValue("action")
+	if action == "move_up" || action == "move_down" {
+		list, _ := s.Store.ListReferences(p.ID)
+		idx := -1
+		for i := range list {
+			if list[i].ID == id {
+				idx = i
+				break
+			}
+		}
+		if idx >= 0 {
+			swap := idx - 1
+			if action == "move_down" {
+				swap = idx + 1
+			}
+			if swap >= 0 && swap < len(list) {
+				list[idx], list[swap] = list[swap], list[idx]
+				ids := make([]int64, len(list))
+				for i, item := range list {
+					ids[i] = item.ID
+				}
+				_ = s.Store.ReorderReferences(p.ID, ids)
+				s.flashRedirect(w, r, "/app/profil#refs", "Reihenfolge gespeichert.")
+				return
+			}
+		}
+		s.flashRedirect(w, r, "/app/profil#refs", "Reihenfolge unverändert.")
+		return
+	}
 	name := strings.TrimSpace(r.FormValue("name"))
 	if name == "" {
 		s.flashRedirect(w, r, "/app/profil#refs", "Name erforderlich.")
@@ -425,7 +596,7 @@ func (s *Server) handleRefUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	ref.Name = name
 	ref.Role = strings.TrimSpace(r.FormValue("role"))
-	ref.URL = strings.TrimSpace(r.FormValue("url"))
+	ref.URL = sanitizeHTTPURL(r.FormValue("url"))
 	_ = s.Store.UpdateReference(ref)
 	s.flashRedirect(w, r, "/app/profil#refs", "Referenz gespeichert.")
 }
@@ -449,27 +620,34 @@ func (s *Server) handleRefLogo(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.ParseInt(r.FormValue("id"), 10, 64)
 	ref, _ := s.Store.ReferenceByID(id, p.ID)
 	if ref == nil {
-		s.flashRedirect(w, r, "/app/profil", "Referenz nicht gefunden.")
+		s.flashRedirect(w, r, "/app/profil#refs", "Referenz nicht gefunden.")
 		return
 	}
-	file, hdr, err := r.FormFile("logo")
+	file, _, err := r.FormFile("logo")
 	if err != nil {
-		s.flashRedirect(w, r, "/app/profil", "Keine Datei.")
+		s.flashRedirect(w, r, "/app/profil#refs", "Keine Datei.")
 		return
 	}
 	defer file.Close()
-	ext := strings.ToLower(filepath.Ext(hdr.Filename))
-	dir := filepath.Join(s.Store.UploadDir, fmt.Sprintf("p%d", p.ID), "refs")
-	_ = os.MkdirAll(dir, 0o755)
-	abs := filepath.Join(dir, fmt.Sprintf("ref-%d%s", id, ext))
-	out, err := os.Create(abs)
+	head, err := sniffFileHead(file)
 	if err != nil {
+		http.Error(w, err.Error(), 400)
+		return
+	}
+	ext, ok := detectImageExt(head)
+	if !ok {
+		s.flashRedirect(w, r, "/app/profil#refs", "Logo muss JPG, PNG oder WebP sein.")
+		return
+	}
+	abs := filepath.Join(s.Store.UploadDir, fmt.Sprintf("p%d", p.ID), "refs", fmt.Sprintf("ref-%d%s", id, ext))
+	if _, err := writeMultipartFile(file, abs); err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
-	defer out.Close()
-	_, _ = io.Copy(out, file)
 	rel, _ := s.Store.RelPath(abs)
+	if ref.LogoPath != "" && ref.LogoPath != rel {
+		_ = os.Remove(s.Store.AbsUpload(ref.LogoPath))
+	}
 	ref.LogoPath = rel
 	_ = s.Store.UpdateReference(ref)
 	s.flashRedirect(w, r, "/app/profil#refs", "Logo gespeichert.")
@@ -484,28 +662,21 @@ func (s *Server) handleDocUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	file, hdr, err := r.FormFile("file")
 	if err != nil {
-		s.flashRedirect(w, r, "/app/profil", "Keine Datei.")
+		s.flashRedirect(w, r, "/app/profil#docs", "Keine Datei.")
 		return
 	}
 	defer file.Close()
-	if !strings.EqualFold(filepath.Ext(hdr.Filename), ".pdf") {
-		s.flashRedirect(w, r, "/app/profil", "Nur PDF.")
+	head, err := sniffFileHead(file)
+	if err != nil || !bytes.HasPrefix(head, []byte("%PDF-")) {
+		s.flashRedirect(w, r, "/app/profil#docs", "Nur gültige PDF-Dateien erlaubt.")
 		return
 	}
 	title := strings.TrimSpace(r.FormValue("title"))
 	if title == "" {
 		title = strings.TrimSuffix(hdr.Filename, filepath.Ext(hdr.Filename))
 	}
-	dir := filepath.Join(s.Store.UploadDir, fmt.Sprintf("p%d", p.ID), "docs")
-	_ = os.MkdirAll(dir, 0o755)
-	abs := filepath.Join(dir, fmt.Sprintf("doc-%d.pdf", time.Now().UnixNano()))
-	out, err := os.Create(abs)
-	if err != nil {
-		http.Error(w, err.Error(), 500)
-		return
-	}
-	defer out.Close()
-	n, err := io.Copy(out, file)
+	abs := filepath.Join(s.Store.UploadDir, fmt.Sprintf("p%d", p.ID), "docs", fmt.Sprintf("doc-%d.pdf", time.Now().UnixNano()))
+	n, err := writeMultipartFile(file, abs)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
@@ -529,22 +700,29 @@ func (s *Server) handleDocRename(w http.ResponseWriter, r *http.Request) {
 	u := s.currentUser(r)
 	p, _ := s.Store.ProfileByUserID(u.ID)
 	_ = r.ParseForm()
+	redirect := "/app/profil#docs"
+	if r.FormValue("return_to") == "mappe" {
+		redirect = "/app/mappe#veroeffentlichung"
+	}
 	id, _ := strconv.ParseInt(r.FormValue("id"), 10, 64)
 	title := strings.TrimSpace(r.FormValue("title"))
 	if title == "" {
-		s.flashRedirect(w, r, "/app/profil#docs", "Titel erforderlich.")
+		s.flashRedirect(w, r, redirect, "Titel erforderlich.")
 		return
 	}
 	docs, _ := s.Store.ListDocuments(p.ID)
 	for _, d := range docs {
 		if d.ID == id {
 			d.Title = title
-			_ = s.Store.UpdateDocument(&d)
-			s.flashRedirect(w, r, "/app/profil#docs", "Dokument umbenannt.")
+			if err := s.Store.UpdateDocument(&d); err != nil {
+				s.flashRedirect(w, r, redirect, "Dokument konnte nicht umbenannt werden.")
+				return
+			}
+			s.flashRedirect(w, r, redirect, "Dokument umbenannt.")
 			return
 		}
 	}
-	s.flashRedirect(w, r, "/app/profil#docs", "Dokument nicht gefunden.")
+	s.flashRedirect(w, r, redirect, "Dokument nicht gefunden.")
 }
 
 func (s *Server) handleDocReorder(w http.ResponseWriter, r *http.Request) {

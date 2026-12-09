@@ -3,9 +3,9 @@ package web
 import (
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/mrmikosu/bewerber-portal/go-mappe/internal/auth"
 	"github.com/mrmikosu/bewerber-portal/go-mappe/internal/backup"
@@ -39,7 +39,7 @@ func (s *Server) handlePasswordPost(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = s.Store.UpdatePassword(u.ID, hash)
 	u2, _ := s.Store.UserByID(u.ID)
-	_ = s.Auth.SetSession(w, u2.ID, u2.SessionVersion)
+	_ = s.Auth.SetSessionForRequest(w, r, u2.ID, u2.SessionVersion)
 	s.flashRedirect(w, r, "/app/settings", "Passwort geändert.")
 }
 
@@ -84,18 +84,40 @@ func (s *Server) handleBaseURL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = r.ParseForm()
-	url := strings.TrimRight(strings.TrimSpace(r.FormValue("base_url")), "/")
-	_ = s.Store.SetAppBaseURL(url, u.ID)
+	raw := strings.TrimRight(strings.TrimSpace(r.FormValue("base_url")), "/")
+	if raw != "" {
+		parsed, err := url.Parse(raw)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			s.flashRedirect(w, r, "/app/settings", "Ungültige Basis-URL (erfordert http:// oder https://).")
+			return
+		}
+	}
+	_ = s.Store.SetAppBaseURL(raw, u.ID)
 	s.flashRedirect(w, r, "/app/settings", "Basis-URL gespeichert.")
 }
 
 func (s *Server) handleBackupExport(w http.ResponseWriter, r *http.Request) {
 	u := s.currentUser(r)
-	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", `attachment; filename="mappenwerk-backup.zip"`)
-	if err := backup.Export(s.Store, u.ID, w); err != nil {
-		http.Error(w, err.Error(), 500)
+	tmp, err := os.CreateTemp("", "mw-export-*.zip")
+	if err != nil {
+		http.Error(w, "Backup konnte nicht vorbereitet werden.", 500)
+		return
 	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
+	if err := backup.Export(s.Store, u.ID, tmp); err != nil {
+		http.Error(w, "Backup unvollständig. Daten und Dateien prüfen.", 500)
+		return
+	}
+	info, err := tmp.Stat()
+	if err != nil {
+		http.Error(w, "Backup konnte nicht gelesen werden.", 500)
+		return
+	}
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Disposition", `attachment; filename="mappenwerk-backup.zip"`)
+	http.ServeContent(w, r, info.Name(), info.ModTime(), tmp)
 }
 
 func (s *Server) handleBackupImport(w http.ResponseWriter, r *http.Request) {
@@ -110,26 +132,13 @@ func (s *Server) handleBackupImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer file.Close()
-	tmp, err := os.CreateTemp("", "mw-backup-*.zip")
-	if err != nil {
-		http.Error(w, err.Error(), 500)
-		return
-	}
-	defer os.Remove(tmp.Name())
-	defer tmp.Close()
-	n, err := io.Copy(tmp, file)
-	if err != nil {
-		http.Error(w, err.Error(), 500)
-		return
-	}
 	confirm := r.FormValue("confirm") == "1"
-	f, err := os.Open(tmp.Name())
+	n, err := file.Seek(0, io.SeekEnd)
 	if err != nil {
-		http.Error(w, err.Error(), 500)
+		http.Error(w, "Backup konnte nicht gelesen werden.", 400)
 		return
 	}
-	defer f.Close()
-	meta, err := backup.Import(s.Store, u.ID, f, n, confirm)
+	meta, err := backup.Import(s.Store, u.ID, file, n, confirm)
 	if err != nil {
 		s.flashRedirect(w, r, "/app/settings", "Import fehlgeschlagen: "+err.Error())
 		return
@@ -138,6 +147,5 @@ func (s *Server) handleBackupImport(w http.ResponseWriter, r *http.Request) {
 		s.flashRedirect(w, r, "/app/settings", "Vorschau OK ("+meta.Exported+") — erneut mit Bestätigung hochladen.")
 		return
 	}
-	_ = time.Now()
 	s.flashRedirect(w, r, "/app/settings", "Backup importiert.")
 }

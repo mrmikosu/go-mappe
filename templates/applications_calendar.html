@@ -1,0 +1,157 @@
+{{define "applications_calendar.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  {{template "head" .}}
+  <title>Kalender &amp; Nachhaken · Bewerbungen</title>
+</head>
+<body>
+<div class="app-shell">
+  {{template "nav" .}}
+  <main class="wrap">
+  {{if .Flash}}<div class="flash"><span>{{.Flash}}</span></div>{{end}}
+
+  <header class="page-header page-header-row">
+    <div>
+      <p class="page-eyebrow">Bewerbungen</p>
+      <h1>Kalender &amp; Nachhak-Termine</h1>
+      <p class="page-desc">Alle Bewerbungsdaten und Wiedervorlagen im Monatsüberblick – inklusive direkter Nachhak-Aktionen.</p>
+    </div>
+    <div class="page-actions no-print">
+      <a class="btn" href="/app/bewerbungen">+ Bewerbung erfassen</a>
+    </div>
+  </header>
+
+  {{template "app_subnav" .}}
+
+  <div class="grid grid-2" style="margin-bottom:1.1rem">
+    <div class="card" style="margin-bottom:0">
+      <div class="card-head">
+        <div>
+          <div class="row">
+            <h2 style="margin:0">Jetzt nachhaken (fällig)</h2>
+            <span class="status-pill {{if gt (len .OverdueApps) 0}}warn{{else}}ok{{end}}">{{len .OverdueApps}}</span>
+          </div>
+          <p class="muted">Offene Bewerbungen, deren Nachhak-Frist heute oder früher liegt.</p>
+        </div>
+      </div>
+      {{if .OverdueApps}}
+      <ul class="check-list">
+        {{range .OverdueApps}}
+        <li>
+          <div style="min-width:0;flex:1">
+            <div class="analytics-title-row">
+              <span class="status-pill warn">{{.FollowUpAt}}</span>
+              <span class="status-pill">{{index $.StatusLabels .Status}}</span>
+            </div>
+            <strong style="display:block;margin-top:.3rem">{{.Position}} · {{.Company}}</strong>
+            {{if or .ContactName .ContactEmail .ContactPhone}}
+            <div class="muted tiny">
+              {{if .ContactName}}{{.ContactName}}{{end}}
+              {{if .ContactEmail}} · <a href="mailto:{{.ContactEmail}}">{{.ContactEmail}}</a>{{end}}
+              {{if .ContactPhone}} · {{.ContactPhone}}{{end}}
+            </div>
+            {{end}}
+          </div>
+          <div class="row no-print" style="gap:.4rem">
+            <form method="post" action="/app/bewerbungen/update" style="margin:0">
+              <input type="hidden" name="id" value="{{.ID}}"/><input type="hidden" name="action" value="set_followup"/>
+              <input type="hidden" name="followup_mode" value="plus7"/><input type="hidden" name="redirect" value="/app/bewerbungen/kalender?month={{$.MonthKey}}"/>
+              <button type="submit" class="btn secondary sm">+7 Tage</button>
+            </form>
+            <form method="post" action="/app/bewerbungen/update" style="margin:0">
+              <input type="hidden" name="id" value="{{.ID}}"/><input type="hidden" name="action" value="set_followup"/>
+              <input type="hidden" name="followup_mode" value="clear"/><input type="hidden" name="redirect" value="/app/bewerbungen/kalender?month={{$.MonthKey}}"/>
+              <button type="submit" class="btn secondary sm">Erledigt</button>
+            </form>
+            <a class="btn secondary sm" href="/app/bewerbungen?edit={{.ID}}">Öffnen</a>
+          </div>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="muted" style="margin:0">Keine überfälligen Nachhak-Termine.</p>
+      {{end}}
+    </div>
+
+    <div class="card" style="margin-bottom:0">
+      <div class="card-head">
+        <div>
+          <div class="row">
+            <h2 style="margin:0">Demnächst (nächste 14 Tage)</h2>
+            <span class="status-pill">{{len .UpcomingApps}}</span>
+          </div>
+          <p class="muted">Geplante Wiedervorlagen in den kommenden zwei Wochen.</p>
+        </div>
+      </div>
+      {{if .UpcomingApps}}
+      <ul class="check-list">
+        {{range .UpcomingApps}}
+        <li>
+          <div style="min-width:0;flex:1">
+            <div class="analytics-title-row">
+              <span class="status-pill">{{.FollowUpAt}}</span>
+              <span class="status-pill">{{index $.StatusLabels .Status}}</span>
+            </div>
+            <strong style="display:block;margin-top:.3rem">{{.Position}} · {{.Company}}</strong>
+            {{if or .ContactName .ContactEmail .ContactPhone}}
+            <div class="muted tiny">
+              {{if .ContactName}}{{.ContactName}}{{end}}
+              {{if .ContactEmail}} · <a href="mailto:{{.ContactEmail}}">{{.ContactEmail}}</a>{{end}}
+              {{if .ContactPhone}} · {{.ContactPhone}}{{end}}
+            </div>
+            {{end}}
+          </div>
+          <a class="btn secondary sm no-print" href="/app/bewerbungen?edit={{.ID}}">Öffnen</a>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="muted" style="margin:0">In den nächsten 14 Tagen keine weiteren Termine eingetragen.</p>
+      {{end}}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2 style="margin:0">{{.MonthLabel}}</h2>
+        <p class="muted">
+          <span class="cal-legend-dot is-applied"></span> Bewerbung abgeschickt
+          <span class="cal-legend-dot is-followup" style="margin-left:.8rem"></span> Nachhak-Termin
+          <span class="cal-legend-dot is-due" style="margin-left:.8rem"></span> Fällig / Überfällig
+        </p>
+      </div>
+      <div class="row no-print">
+        <a class="btn secondary sm" href="/app/bewerbungen/kalender?month={{.PrevMonth}}">← Zurück</a>
+        <a class="btn secondary sm" href="/app/bewerbungen/kalender">Heute</a>
+        <a class="btn secondary sm" href="/app/bewerbungen/kalender?month={{.NextMonth}}">Weiter →</a>
+      </div>
+    </div>
+
+    <div class="cal-grid-wrap">
+      <div class="cal-weekdays">
+        <span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span>
+      </div>
+      <div class="cal-grid">
+        {{range .Days}}
+        <div class="cal-cell{{if not .InMonth}} is-outside{{end}}{{if .IsToday}} is-today{{end}}">
+          <div class="cal-day-num">{{.DayNum}}</div>
+          <div class="cal-events">
+            {{range .Events}}
+            <a href="/app/bewerbungen?edit={{.AppID}}" class="cal-event {{if eq .Kind "followup"}}{{if .IsDue}}is-due{{else}}is-followup{{end}}{{else}}is-applied{{end}}" title="{{.Position}} bei {{.Company}}">
+              {{if eq .Kind "followup"}}⏰{{else}}✉{{end}} {{.Company}}
+            </a>
+            {{end}}
+          </div>
+        </div>
+        {{end}}
+      </div>
+    </div>
+  </div>
+  </main>
+  {{template "footer" .}}
+</div>
+</body>
+</html>
+{{end}}

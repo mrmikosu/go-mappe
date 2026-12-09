@@ -1,0 +1,755 @@
+{{define "applications.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  {{template "head" .}}
+  <title>Bewerbungen · Mappenwerk</title>
+</head>
+<body>
+<div class="app-shell">
+  {{template "nav" .}}
+  <main class="wrap">
+  {{if .Flash}}<div class="flash"><span>{{.Flash}}</span></div>{{end}}
+
+  <header class="page-header page-header-row">
+    <div>
+      <p class="page-eyebrow">Bewerbungen</p>
+      <h1>Bewerbungs-Management</h1>
+      <p class="page-desc">Übersichtsliste mit Status, Wiedervorlagen, Anschreiben, Job-Beschreibungen, QR-Herkunft und Amt-Belegen.</p>
+    </div>
+    <div class="page-actions no-print">
+      <a class="btn secondary" href="/app/bewerbungen/export.csv">Amt-Nachweisliste (CSV) ↓</a>
+      <button type="button" class="secondary" onclick="window.print()">Drucken</button>
+    </div>
+  </header>
+
+  {{template "app_subnav" .}}
+
+  <div class="card no-print">
+    <div class="card-head">
+      <div>
+        <h2>Schnellerfassung</h2>
+        <p class="muted">Firma, Position und optional direkt einen Nachfass-Termin speichern. Details können später ergänzt werden.</p>
+      </div>
+    </div>
+    <form method="post" action="/app/bewerbungen" class="row quick-application-form" style="align-items:flex-end;margin-bottom:1.25rem">
+      <div class="field grow"><label for="quick-company">Firma / Arbeitgeber *</label><input id="quick-company" name="company" required placeholder="z. B. Muster GmbH"/></div>
+      <div class="field grow"><label for="quick-position">Position / Stelle *</label><input id="quick-position" name="position" required placeholder="z. B. Projektmanager"/></div>
+      <div class="field"><label for="quick-follow">Nachfassen am</label><input id="quick-follow" type="date" name="follow_up_at"/></div>
+      <input type="hidden" name="status" value="beworben"/>
+      <input type="hidden" name="source_type" value="portal"/>
+      <button type="submit">Schnell speichern</button>
+    </form>
+    <details class="profile-add-details"{{if or (eq .TotalCount 0) .CopyApp .SelectedTpl .PreQR}} open{{end}}>
+      <summary>{{if .PreQR}}+ Neue Bewerbung (QR: {{if .PreQR.CopyCode}}{{.PreQR.CopyCode}}{{else}}{{.PreQR.Label}}{{end}}){{else if .SelectedTpl}}+ Neue Bewerbung (Vorlage: {{.SelectedTpl.Title}}){{else if .CopyApp}}+ Neue Bewerbung (Kopie: {{.CopyApp.Company}}){{else}}+ Neue Bewerbung erfassen{{end}}</summary>
+      <form method="post" action="/app/bewerbungen" enctype="multipart/form-data" class="stack profile-add-form">
+        {{if .PreQR}}
+        <div class="banner" style="margin-bottom:.25rem">
+          <span>QR-Code <strong>{{if .PreQR.CopyCode}}{{.PreQR.CopyCode}} · {{end}}{{if .PreQR.RecipientName}}{{.PreQR.RecipientName}}{{else}}{{.PreQR.Label}}{{end}}</strong> vorverknüpft.</span>
+          <a class="btn secondary sm" href="/app/bewerbungen">Zurücksetzen</a>
+        </div>
+        {{else if .SelectedTpl}}
+        <div class="banner" style="margin-bottom:.25rem">
+          <span>Anschreiben-Vorlage <strong>{{.SelectedTpl.Title}}</strong> geladen.</span>
+          <a class="btn secondary sm" href="/app/bewerbungen">Vorlage leeren</a>
+        </div>
+        {{else if .CopyApp}}
+        <div class="banner" style="margin-bottom:.25rem">
+          <span>Anschreiben &amp; Einstellungen von <strong>{{.CopyApp.Position}} ({{.CopyApp.Company}})</strong> übernommen.</span>
+          <a class="btn secondary sm" href="/app/bewerbungen">Vorlage leeren</a>
+        </div>
+        {{end}}
+        <div class="grid grid-2">
+          <div class="field"><label for="a-company">Firma / Arbeitgeber *</label><input id="a-company" name="company" value="{{if .PreQR}}{{.PreQR.RecipientName}}{{end}}" required placeholder="z. B. Kulturbetrieb Berlin GmbH"/></div>
+          <div class="field"><label for="a-pos">Position / Stelle *</label><input id="a-pos" name="position" required placeholder="z. B. Event- &amp; Projektmanager"/></div>
+          <div class="field"><label for="a-status">Status</label>
+            <select id="a-status" name="status">
+              <option value="beworben">Beworben</option>
+              <option value="entwurf">Entwurf</option>
+              <option value="gespraech">Gespräch</option>
+              <option value="angebot">Angebot</option>
+              <option value="absage">Absage</option>
+              <option value="zurueckgezogen">Zurückgezogen</option>
+            </select>
+          </div>
+          <div class="grid grid-2" style="gap:.55rem">
+            <div class="field"><label for="a-date">Bewerbungsdatum</label><input id="a-date" type="date" name="applied_at" value="{{if and .PreQR .PreQR.GivenAt}}{{.PreQR.GivenAt}}{{else}}{{.Today}}{{end}}"/></div>
+            <div class="field"><label for="a-follow">Wiedervorlage / Frist</label><input id="a-follow" type="date" name="follow_up_at"/></div>
+          </div>
+        </div>
+
+        <p class="profile-group-title">Quelle &amp; Herkunft</p>
+        <div class="grid grid-2">
+          <div class="field"><label for="a-src-type">Wie gefunden / eingegangen?</label>
+            <select id="a-src-type" name="source_type">
+              <option value="portal" {{if and .CopyApp (eq .CopyApp.SourceType "portal")}}selected{{end}}>Jobportal / Online</option>
+              <option value="qr" {{if or .PreQR (and .CopyApp (eq .CopyApp.SourceType "qr"))}}selected{{end}}>Über QR-Code / Druckkarte</option>
+              <option value="direct" {{if and .CopyApp (eq .CopyApp.SourceType "direct")}}selected{{end}}>Direkt / Initiativ</option>
+              <option value="agency" {{if and .CopyApp (eq .CopyApp.SourceType "agency")}}selected{{end}}>Amt / Vermittlungsvorschlag</option>
+              <option value="network" {{if and .CopyApp (eq .CopyApp.SourceType "network")}}selected{{end}}>Netzwerk / Empfehlung</option>
+              <option value="other" {{if and .CopyApp (eq .CopyApp.SourceType "other")}}selected{{end}}>Sonstiges</option>
+            </select>
+          </div>
+          <div class="field"><label for="a-qr">Verknüpfter QR-Code (optional)</label>
+            <select id="a-qr" name="qr_code_id">
+              <option value="0">— Kein QR-Code —</option>
+              {{range .QRs}}
+              <option value="{{.ID}}" {{if $.PreQR}}{{if eq .ID $.PreQR.ID}}selected{{end}}{{end}}>
+                {{if .CopyCode}}{{.CopyCode}} · {{end}}{{if .RecipientName}}{{.RecipientName}}{{else}}{{.Label}}{{end}} ({{.ScanCount}} Scans)
+              </option>
+              {{end}}
+            </select>
+          </div>
+          <div class="field"><label for="a-src-detail">Fundort / Portal / Detail</label><input id="a-src-detail" name="source_detail" placeholder="z. B. StepStone, LinkedIn, Messe Berlin, VV #123"/></div>
+          <div class="field"><label for="a-url">Link zur Stellenanzeige</label><input id="a-url" name="job_url" type="url" placeholder="https://…"/></div>
+        </div>
+
+        <p class="profile-group-title">Anschreiben &amp; Stellenbeschreibung</p>
+        {{if .Templates}}
+        <div class="row" style="gap:.5rem;align-items:center">
+          <select id="a-tpl-pick" aria-label="Vorlage einfügen" style="max-width:320px">
+            <option value="">— Anschreiben-Vorlage / Baustein einfügen —</option>
+            {{range .Templates}}
+            <option value="{{.Body}}">{{if eq .Kind "baustein"}}[Baustein] {{else}}[Vorlage] {{end}}{{.Title}}</option>
+            {{end}}
+          </select>
+          <a class="text-link tiny" href="/app/bewerbungen/vorlagen">Vorlagen verwalten →</a>
+        </div>
+        {{end}}
+        <div class="grid grid-2">
+          <div class="field">
+            <label for="a-cover">Anschreiben</label>
+            <textarea id="a-cover" name="cover_letter" rows="5" placeholder="Individuelles Anschreiben für diese Stelle…">{{if .SelectedTpl}}{{.SelectedTpl.Body}}{{else if .CopyApp}}{{.CopyApp.CoverLetter}}{{end}}</textarea>
+          </div>
+          <div class="field">
+            <label for="a-desc">Job-Beschreibung</label>
+            <textarea id="a-desc" name="job_description" rows="5" placeholder="Aufgaben, Anforderungen, Konditionen aus der Anzeige…"></textarea>
+          </div>
+        </div>
+
+        <p class="profile-group-title">Amt-Nachweis &amp; Kontaktdaten</p>
+        <div class="grid grid-2">
+          <div class="field"><label for="a-cname">Ansprechpartner</label><input id="a-cname" name="contact_name" placeholder="Vorname Nachname"/></div>
+          <div class="field"><label for="a-cemail">Kontakt-E-Mail</label><input id="a-cemail" name="contact_email" type="email" placeholder="jobs@firma.de"/></div>
+          <div class="field"><label for="a-cphone">Telefon</label><input id="a-cphone" name="contact_phone" type="tel"/></div>
+          <div class="field"><label for="a-caddr">Adresse / Standort</label><input id="a-caddr" name="contact_address" placeholder="Straße, PLZ Ort"/></div>
+        </div>
+        <div class="row" style="gap:1.25rem;align-items:center">
+          <label class="check-label"><input type="checkbox" name="is_amt_required" value="1" {{if or (not .CopyApp) .CopyApp.IsAmtRequired}}checked{{end}}/> Nachweis für Amt / Jobcenter nötig</label>
+          <div class="field" style="min-width:170px">
+            <select name="amt_status" aria-label="Amt-Status">
+              <option value="offen">Amt-Beleg: Offen</option>
+              <option value="nachgewiesen">Amt-Beleg: Nachgewiesen</option>
+              <option value="nicht_noetig">Nicht nötig</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-2">
+          <div class="field"><label for="a-amtnote">Amt-Notiz / Referenznummer</label><input id="a-amtnote" name="amt_note" placeholder="z. B. Vermittlungsvorschlag Nr., Statusmeldung ans Amt"/></div>
+          <div class="field"><label for="a-notes">Persönliche Notizen</label><input id="a-notes" name="notes" value="{{if .PreQR}}{{.PreQR.Note}}{{end}}" placeholder="Gehaltswunsch, Gesprächsnotizen…"/></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="field"><label for="a-proof-title">Beleg-Titel (optional)</label><input id="a-proof-title" name="proof_title" placeholder="z. B. Screenshot Bewerbungsbestätigung"/></div>
+          <div class="field"><label for="a-proof">Beleg / Screenshot / PDF anhängen</label><input id="a-proof" type="file" name="proof" accept="image/jpeg,image/png,image/webp,application/pdf"/></div>
+        </div>
+        <div><button type="submit">Bewerbung speichern</button></div>
+      </form>
+    </details>
+  </div>
+
+  <div class="card" id="app-list-card" data-has-edit="{{if gt .EditAppID 0}}1{{else}}0{{end}}">
+    <div class="app-stats-bar no-print" role="group" aria-label="Filter nach Status">
+      <button type="button" class="qr-stat-pill is-active" data-app-filter="all">
+        <span>Gesamt</span>
+        <strong>{{.TotalCount}}</strong>
+      </button>
+      <button type="button" class="qr-stat-pill" data-app-filter="active">
+        <span>Offen / Beworben</span>
+        <strong>{{.ActiveCount}}</strong>
+      </button>
+      <button type="button" class="qr-stat-pill" data-app-filter="interview">
+        <span>Gespräch / Angebot</span>
+        <strong>{{add .InterviewCount .OfferCount}}</strong>
+      </button>
+      <button type="button" class="qr-stat-pill" data-app-filter="qr">
+        <span>Über QR-Code</span>
+        <strong>{{.QRSourceCount}}</strong>
+      </button>
+      <button type="button" class="qr-stat-pill" data-app-filter="amt_open">
+        <span>Amt-Beleg offen</span>
+        <strong>{{.AmtOpenCount}}</strong>
+      </button>
+      <button type="button" class="qr-stat-pill" data-app-filter="due">
+        <span>Frist fällig</span>
+        <strong>{{.DueCount}}</strong>
+      </button>
+    </div>
+
+    <div class="app-toolbar no-print">
+      <div class="qr-search field" style="flex:1 1 240px;max-width:none">
+        <label for="app-query">Suche</label>
+        <input id="app-query" type="search" placeholder="Firma, Position, Quelle, Kontakt, Notiz…" autocomplete="off"/>
+      </div>
+      <div class="field" style="min-width:190px">
+        <label for="app-sort">Sortierung</label>
+        <select id="app-sort">
+          <option value="date_desc">Datum (neueste zuerst)</option>
+          <option value="date_asc">Datum (älteste zuerst)</option>
+          <option value="company">Firma (A–Z)</option>
+          <option value="followup">Wiedervorlage / Frist</option>
+          <option value="status">Status</option>
+        </select>
+      </div>
+      <div class="app-view-switch" role="group" aria-label="Ansicht">
+        <button type="button" class="qr-filter is-active" data-app-view="list">Liste</button>
+        <button type="button" class="qr-filter" data-app-view="cards">Karten</button>
+      </div>
+    </div>
+
+    {{if .Apps}}
+    <div id="app-edit-slot">
+      {{range .Apps}}
+      {{if eq $.EditAppID .ID}}
+      <article class="app-card" style="margin-bottom:1rem;border-color:var(--accent)">
+        <form method="post" action="/app/bewerbungen/update" class="stack">
+          <input type="hidden" name="id" value="{{.ID}}"/>
+          <div class="card-head" style="margin-bottom:.25rem">
+            <h3>Bewerbung bearbeiten · {{.Company}}</h3>
+            <a class="btn secondary sm" href="/app/bewerbungen">Abbrechen</a>
+          </div>
+          <div class="grid grid-2">
+            <div class="field"><label>Firma *</label><input name="company" value="{{.Company}}" required/></div>
+            <div class="field"><label>Position *</label><input name="position" value="{{.Position}}" required/></div>
+            <div class="field"><label>Status</label>
+              <select name="status">
+                <option value="beworben" {{if eq .Status "beworben"}}selected{{end}}>Beworben</option>
+                <option value="entwurf" {{if eq .Status "entwurf"}}selected{{end}}>Entwurf</option>
+                <option value="gespraech" {{if eq .Status "gespraech"}}selected{{end}}>Gespräch</option>
+                <option value="angebot" {{if eq .Status "angebot"}}selected{{end}}>Angebot</option>
+                <option value="absage" {{if eq .Status "absage"}}selected{{end}}>Absage</option>
+                <option value="zurueckgezogen" {{if eq .Status "zurueckgezogen"}}selected{{end}}>Zurückgezogen</option>
+              </select>
+            </div>
+            <div class="grid grid-2" style="gap:.55rem">
+              <div class="field"><label>Datum</label><input type="date" name="applied_at" value="{{.AppliedAt}}"/></div>
+              <div class="field"><label>Wiedervorlage</label><input type="date" name="follow_up_at" value="{{.FollowUpAt}}"/></div>
+            </div>
+            <div class="field"><label>Quelle</label>
+              <select name="source_type">
+                <option value="portal" {{if eq .SourceType "portal"}}selected{{end}}>Jobportal</option>
+                <option value="qr" {{if eq .SourceType "qr"}}selected{{end}}>QR-Code / Karte</option>
+                <option value="direct" {{if eq .SourceType "direct"}}selected{{end}}>Direkt / Initiativ</option>
+                <option value="agency" {{if eq .SourceType "agency"}}selected{{end}}>Amt / Vermittlung</option>
+                <option value="network" {{if eq .SourceType "network"}}selected{{end}}>Netzwerk / Empfehlung</option>
+                <option value="other" {{if eq .SourceType "other"}}selected{{end}}>Sonstiges</option>
+              </select>
+            </div>
+            <div class="field"><label>QR-Code</label>
+              {{$curQR := .QRCodeID}}
+              <select name="qr_code_id">
+                <option value="0">— Kein QR-Code —</option>
+                {{range $.QRs}}
+                <option value="{{.ID}}" {{if eq .ID $curQR}}selected{{end}}>
+                  {{if .CopyCode}}{{.CopyCode}} · {{end}}{{if .RecipientName}}{{.RecipientName}}{{else}}{{.Label}}{{end}}
+                </option>
+                {{end}}
+              </select>
+            </div>
+            <div class="field"><label>Fundort / Detail</label><input name="source_detail" value="{{.SourceDetail}}"/></div>
+            <div class="field"><label>Stellen-URL</label><input name="job_url" type="url" value="{{.JobURL}}"/></div>
+          </div>
+          <div class="grid grid-2">
+            <div class="field"><label>Anschreiben</label><textarea name="cover_letter" rows="5">{{.CoverLetter}}</textarea></div>
+            <div class="field"><label>Job-Beschreibung</label><textarea name="job_description" rows="5">{{.JobDescription}}</textarea></div>
+          </div>
+          <div class="grid grid-2">
+            <div class="field"><label>Ansprechpartner</label><input name="contact_name" value="{{.ContactName}}"/></div>
+            <div class="field"><label>Kontakt-E-Mail</label><input name="contact_email" type="email" value="{{.ContactEmail}}"/></div>
+            <div class="field"><label>Telefon</label><input name="contact_phone" value="{{.ContactPhone}}"/></div>
+            <div class="field"><label>Adresse</label><input name="contact_address" value="{{.ContactAddress}}"/></div>
+          </div>
+          <div class="row" style="gap:1.25rem;align-items:center">
+            <label class="check-label"><input type="checkbox" name="is_amt_required" value="1" {{if .IsAmtRequired}}checked{{end}}/> Nachweis für Amt nötig</label>
+            <div class="field" style="min-width:170px">
+              <select name="amt_status" aria-label="Amt-Status">
+                <option value="offen" {{if eq .AmtStatus "offen"}}selected{{end}}>Amt-Beleg: Offen</option>
+                <option value="nachgewiesen" {{if eq .AmtStatus "nachgewiesen"}}selected{{end}}>Amt-Beleg: Nachgewiesen</option>
+                <option value="nicht_noetig" {{if eq .AmtStatus "nicht_noetig"}}selected{{end}}>Nicht nötig</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-2">
+            <div class="field"><label>Amt-Notiz / Ref.-Nr.</label><input name="amt_note" value="{{.AmtNote}}"/></div>
+            <div class="field"><label>Notizen</label><input name="notes" value="{{.Notes}}"/></div>
+          </div>
+          <div class="row">
+            <button type="submit" class="sm">Änderungen speichern</button>
+            <a class="btn secondary sm" href="/app/bewerbungen">Abbrechen</a>
+          </div>
+        </form>
+      </article>
+      {{end}}
+      {{end}}
+    </div>
+
+    <!-- LISTEN- / TABELLEN-ANSICHT -->
+    <div id="app-table-wrap" class="table-wrap">
+      <table class="table app-table">
+        <thead>
+          <tr>
+            <th>Datum / Frist</th>
+            <th>Firma &amp; Position</th>
+            <th>Status</th>
+            <th>Herkunft / QR</th>
+            <th>Amt &amp; Belege</th>
+            <th class="no-print">Aktionen</th>
+          </tr>
+        </thead>
+        <tbody id="app-tbody">
+          {{range .Apps}}
+          {{$isDue := and .FollowUpAt (le .FollowUpAt $.Today) (or (eq .Status "entwurf") (eq .Status "beworben") (eq .Status "gespraech"))}}
+          <tr
+            class="app-row"
+            data-app-item
+            data-id="{{.ID}}"
+            data-status="{{.Status}}"
+            data-source="{{.SourceType}}"
+            data-has-qr="{{if gt .QRCodeID 0}}1{{else}}0{{end}}"
+            data-amt="{{if .IsAmtRequired}}1{{else}}0{{end}}"
+            data-amt-status="{{.AmtStatus}}"
+            data-due="{{if $isDue}}1{{else}}0{{end}}"
+            data-date="{{.AppliedAt}}"
+            data-followup="{{.FollowUpAt}}"
+            data-company="{{.Company}}"
+            data-search="{{.Company}} {{.Position}} {{.SourceDetail}} {{.QRCopyCode}} {{.QRCodeLabel}} {{.ContactName}} {{.ContactEmail}} {{.AmtNote}} {{.Notes}} {{.CoverLetter}}"
+          >
+            <td class="tabular" style="white-space:nowrap">
+              <div>{{if .AppliedAt}}{{.AppliedAt}}{{else}}—{{end}}</div>
+              {{if .FollowUpAt}}
+                <div class="tiny {{if $isDue}}app-due-text{{else}}muted{{end}}">
+                  {{if $isDue}}Fällig: {{else}}Frist: {{end}}{{.FollowUpAt}}
+                </div>
+              {{end}}
+            </td>
+            <td>
+              <strong>{{.Position}}</strong>
+              <div class="muted tiny">
+                {{.Company}}
+                {{if .JobURL}} · <a href="{{.JobURL}}" target="_blank" rel="noopener">Anzeige ↗</a>{{end}}
+              </div>
+            </td>
+            <td>
+              <form method="post" action="/app/bewerbungen/update" class="no-print" style="margin:0">
+                <input type="hidden" name="id" value="{{.ID}}"/>
+                <input type="hidden" name="action" value="set_status"/>
+                <select name="status" onchange="this.form.submit()" aria-label="Status ändern" class="app-status-select status-{{.Status}}">
+                  <option value="beworben" {{if eq .Status "beworben"}}selected{{end}}>Beworben</option>
+                  <option value="entwurf" {{if eq .Status "entwurf"}}selected{{end}}>Entwurf</option>
+                  <option value="gespraech" {{if eq .Status "gespraech"}}selected{{end}}>Gespräch</option>
+                  <option value="angebot" {{if eq .Status "angebot"}}selected{{end}}>Angebot</option>
+                  <option value="absage" {{if eq .Status "absage"}}selected{{end}}>Absage</option>
+                  <option value="zurueckgezogen" {{if eq .Status "zurueckgezogen"}}selected{{end}}>Zurückgezogen</option>
+                </select>
+              </form>
+              <span class="only-print">{{index $.StatusLabels .Status}}</span>
+            </td>
+            <td>
+              {{if or (eq .SourceType "qr") (gt .QRCodeID 0)}}
+                <span class="engagement-badge">QR{{if .QRCopyCode}}: {{.QRCopyCode}}{{else if .QRCodeLabel}}: {{.QRCodeLabel}}{{end}}</span>
+                {{if .SourceDetail}}<div class="muted tiny" style="margin-top:.2rem">{{.SourceDetail}}</div>{{end}}
+              {{else}}
+                <span class="status-pill">{{index $.SourceLabels .SourceType}}</span>
+                {{if .SourceDetail}}<div class="muted tiny" style="margin-top:.2rem">{{.SourceDetail}}</div>{{end}}
+              {{end}}
+            </td>
+            <td>
+              <div class="row" style="gap:.35rem">
+                {{if .IsAmtRequired}}
+                  <span class="status-pill {{if eq .AmtStatus "nachgewiesen"}}ok{{else}}warn{{end}}">{{index $.AmtLabels .AmtStatus}}</span>
+                {{else}}
+                  <span class="muted tiny">—</span>
+                {{end}}
+                <button type="button" class="text-link subtle tiny no-print" data-app-toggle="{{.ID}}">{{len .Proofs}} Belege</button>
+              </div>
+            </td>
+            <td class="no-print">
+              <div class="row" style="gap:.35rem;flex-wrap:nowrap">
+                <button type="button" class="btn secondary sm" data-app-toggle="{{.ID}}">Details</button>
+                <a class="btn secondary sm" href="/app/bewerbungen?copy={{.ID}}" title="Als Vorlage für neue Bewerbung nutzen">Vorlage</a>
+                <a class="btn secondary sm" href="/app/bewerbungen?edit={{.ID}}">Bearbeiten</a>
+                <form method="post" action="/app/bewerbungen/delete" onsubmit="return confirm('Bewerbung und alle Belege wirklich löschen?');" style="margin:0">
+                  <input type="hidden" name="id" value="{{.ID}}"/>
+                  <button type="submit" class="btn danger sm" aria-label="Löschen">✕</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          <tr class="app-detail-row" data-app-detail="{{.ID}}" hidden>
+            <td colspan="6">
+              <div class="app-detail-panel">
+                {{if or .ContactName .ContactEmail .ContactPhone .ContactAddress .AmtNote .Notes}}
+                <div class="app-meta-box" style="margin-top:0">
+                  {{if or .ContactName .ContactEmail .ContactPhone .ContactAddress}}
+                  <div>
+                    <strong>Kontakt:</strong>
+                    {{if .ContactName}}{{.ContactName}}{{end}}
+                    {{if .ContactEmail}} · <a href="mailto:{{.ContactEmail}}">{{.ContactEmail}}</a>{{end}}
+                    {{if .ContactPhone}} · {{.ContactPhone}}{{end}}
+                    {{if .ContactAddress}} · {{.ContactAddress}}{{end}}
+                  </div>
+                  {{end}}
+                  {{if .AmtNote}}<div><strong>Amt-Notiz:</strong> {{.AmtNote}}</div>{{end}}
+                  {{if .Notes}}<div><strong>Notiz:</strong> {{.Notes}}</div>{{end}}
+                </div>
+                {{end}}
+                <div class="grid grid-2" style="margin-top:.65rem">
+                  <div class="app-text-panel">
+                    <div class="row" style="justify-content:space-between;margin-bottom:.4rem">
+                      <strong class="tiny" style="text-transform:uppercase;letter-spacing:.05em">Anschreiben</strong>
+                      {{if .CoverLetter}}<button type="button" class="btn secondary sm no-print" data-copy="{{.CoverLetter}}">Kopieren</button>{{end}}
+                    </div>
+                    {{if .CoverLetter}}<pre class="app-pre">{{.CoverLetter}}</pre>{{else}}<p class="muted tiny" style="margin:0">Kein Anschreiben hinterlegt.</p>{{end}}
+                  </div>
+                  <div class="app-text-panel">
+                    <strong class="tiny" style="display:block;margin-bottom:.4rem;text-transform:uppercase;letter-spacing:.05em">Job-Beschreibung</strong>
+                    {{if .JobDescription}}<pre class="app-pre">{{.JobDescription}}</pre>{{else}}<p class="muted tiny" style="margin:0">Keine Job-Beschreibung hinterlegt.</p>{{end}}
+                  </div>
+                </div>
+                <div style="margin-top:.75rem">
+                  <strong class="tiny" style="display:block;margin-bottom:.4rem;text-transform:uppercase;letter-spacing:.05em">Belege für das Amt ({{len .Proofs}})</strong>
+                  {{if .Proofs}}
+                  <div class="proof-grid">
+                    {{range .Proofs}}
+                    <div class="proof-item">
+                      {{if .IsImage}}
+                      <a href="/app/bewerbungen/proof/{{.ID}}" target="_blank" rel="noopener">
+                        <img class="proof-thumb" src="/app/bewerbungen/proof/{{.ID}}" alt="{{.Title}}" loading="lazy"/>
+                      </a>
+                      {{else}}
+                      <a class="proof-pdf-badge" href="/app/bewerbungen/proof/{{.ID}}" target="_blank" rel="noopener">PDF</a>
+                      {{end}}
+                      <div class="proof-meta">
+                        <strong class="tiny">{{.Title}}</strong>
+                        <div class="row no-print" style="gap:.5rem;margin-top:.25rem">
+                          <a class="text-link subtle tiny" href="/app/bewerbungen/proof/{{.ID}}" target="_blank" rel="noopener">Ansehen</a>
+                          <a class="text-link subtle tiny" href="/app/bewerbungen/proof/{{.ID}}?download=1">Download</a>
+                          <form method="post" action="/app/bewerbungen/proof/delete" onsubmit="return confirm('Beleg löschen?');" style="margin:0">
+                            <input type="hidden" name="id" value="{{.ID}}"/>
+                            <button type="submit" class="text-danger-link tiny">Löschen</button>
+                          </form>
+                        </div>
+                      </div>
+                    </div>
+                    {{end}}
+                  </div>
+                  {{end}}
+                  <form method="post" action="/app/bewerbungen/proof" enctype="multipart/form-data" class="row no-print proof-upload-row">
+                    <input type="hidden" name="application_id" value="{{.ID}}"/>
+                    <input name="title" placeholder="Beleg-Titel (z. B. Screenshot Bewerbung)" style="flex:1 1 180px"/>
+                    <input type="file" name="proof" accept="image/jpeg,image/png,image/webp,application/pdf" required style="flex:1 1 220px"/>
+                    <button type="submit" class="secondary sm">Beleg hochladen</button>
+                  </form>
+                </div>
+              </div>
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- KARTEN-ANSICHT -->
+    <div id="app-cards-wrap" class="app-list" hidden>
+      {{range .Apps}}
+      {{$isDue := and .FollowUpAt (le .FollowUpAt $.Today) (or (eq .Status "entwurf") (eq .Status "beworben") (eq .Status "gespraech"))}}
+      <article
+        class="app-card"
+        data-app-card
+        data-id="{{.ID}}"
+        data-status="{{.Status}}"
+        data-source="{{.SourceType}}"
+        data-has-qr="{{if gt .QRCodeID 0}}1{{else}}0{{end}}"
+        data-amt="{{if .IsAmtRequired}}1{{else}}0{{end}}"
+        data-amt-status="{{.AmtStatus}}"
+        data-due="{{if $isDue}}1{{else}}0{{end}}"
+        data-date="{{.AppliedAt}}"
+        data-followup="{{.FollowUpAt}}"
+        data-company="{{.Company}}"
+        data-search="{{.Company}} {{.Position}} {{.SourceDetail}} {{.QRCopyCode}} {{.QRCodeLabel}} {{.ContactName}} {{.ContactEmail}} {{.AmtNote}} {{.Notes}} {{.CoverLetter}}"
+      >
+        <div class="app-card-head">
+          <div>
+            <div class="analytics-title-row">
+              <span class="status-pill {{if or (eq .Status "gespraech") (eq .Status "angebot")}}ok{{else if eq .Status "absage"}}danger{{else if eq .Status "entwurf"}}warn{{end}}">{{index $.StatusLabels .Status}}</span>
+              {{if or (eq .SourceType "qr") (gt .QRCodeID 0)}}
+                <span class="engagement-badge">QR{{if .QRCopyCode}}: {{.QRCopyCode}}{{else if .QRCodeLabel}}: {{.QRCodeLabel}}{{end}}</span>
+              {{else}}
+                <span class="status-pill">{{index $.SourceLabels .SourceType}}{{if .SourceDetail}} · {{.SourceDetail}}{{end}}</span>
+              {{end}}
+              {{if .IsAmtRequired}}
+                <span class="status-pill {{if eq .AmtStatus "nachgewiesen"}}ok{{else}}warn{{end}}">Amt: {{index $.AmtLabels .AmtStatus}}</span>
+              {{end}}
+              {{if .AppliedAt}}<span class="muted tiny tabular">{{.AppliedAt}}</span>{{end}}
+              {{if .FollowUpAt}}<span class="tiny tabular {{if $isDue}}app-due-text{{else}}muted{{end}}">· Frist: {{.FollowUpAt}}</span>{{end}}
+            </div>
+            <h3 class="app-card-title">{{.Position}} <span class="muted" style="font-weight:400">bei</span> {{.Company}}</h3>
+            {{if .JobURL}}<p class="tiny" style="margin:.15rem 0 0"><a href="{{.JobURL}}" target="_blank" rel="noopener">Stellenanzeige öffnen ↗</a></p>{{end}}
+          </div>
+          <div class="qr-card-actions no-print">
+            <form method="post" action="/app/bewerbungen/update" style="margin:0">
+              <input type="hidden" name="id" value="{{.ID}}"/>
+              <input type="hidden" name="action" value="set_status"/>
+              <select name="status" onchange="this.form.submit()" aria-label="Status ändern" style="width:auto;min-width:125px;padding:.32rem .6rem;font-size:.8rem">
+                <option value="beworben" {{if eq .Status "beworben"}}selected{{end}}>Beworben</option>
+                <option value="entwurf" {{if eq .Status "entwurf"}}selected{{end}}>Entwurf</option>
+                <option value="gespraech" {{if eq .Status "gespraech"}}selected{{end}}>Gespräch</option>
+                <option value="angebot" {{if eq .Status "angebot"}}selected{{end}}>Angebot</option>
+                <option value="absage" {{if eq .Status "absage"}}selected{{end}}>Absage</option>
+                <option value="zurueckgezogen" {{if eq .Status "zurueckgezogen"}}selected{{end}}>Zurückgezogen</option>
+              </select>
+            </form>
+            <a class="btn secondary sm" href="/app/bewerbungen?copy={{.ID}}">Vorlage</a>
+            <a class="btn secondary sm" href="/app/bewerbungen?edit={{.ID}}">Bearbeiten</a>
+            <form method="post" action="/app/bewerbungen/delete" onsubmit="return confirm('Bewerbung und alle Belege wirklich löschen?');" style="margin:0">
+              <input type="hidden" name="id" value="{{.ID}}"/>
+              <button type="submit" class="btn danger sm">Löschen</button>
+            </form>
+          </div>
+        </div>
+
+        {{if or .ContactName .ContactEmail .ContactPhone .ContactAddress .AmtNote .Notes}}
+        <div class="app-meta-box">
+          {{if or .ContactName .ContactEmail .ContactPhone .ContactAddress}}
+          <div>
+            <strong>Kontakt:</strong>
+            {{if .ContactName}}{{.ContactName}}{{end}}
+            {{if .ContactEmail}} · <a href="mailto:{{.ContactEmail}}">{{.ContactEmail}}</a>{{end}}
+            {{if .ContactPhone}} · {{.ContactPhone}}{{end}}
+            {{if .ContactAddress}} · {{.ContactAddress}}{{end}}
+          </div>
+          {{end}}
+          {{if .AmtNote}}<div><strong>Amt-Notiz:</strong> {{.AmtNote}}</div>{{end}}
+          {{if .Notes}}<div><strong>Notiz:</strong> {{.Notes}}</div>{{end}}
+        </div>
+        {{end}}
+
+        <div class="app-sections">
+          {{if .CoverLetter}}
+          <details class="qr-card-details">
+            <summary>Anschreiben anzeigen</summary>
+            <div class="app-text-panel">
+              <div class="row no-print" style="justify-content:flex-end;margin-bottom:.45rem">
+                <button type="button" class="btn secondary sm" data-copy="{{.CoverLetter}}">Anschreiben kopieren</button>
+              </div>
+              <pre class="app-pre">{{.CoverLetter}}</pre>
+            </div>
+          </details>
+          {{end}}
+
+          {{if .JobDescription}}
+          <details class="qr-card-details">
+            <summary>Job-Beschreibung anzeigen</summary>
+            <div class="app-text-panel">
+              <pre class="app-pre">{{.JobDescription}}</pre>
+            </div>
+          </details>
+          {{end}}
+
+          <details class="qr-card-details"{{if or .IsAmtRequired (gt (len .Proofs) 0)}} open{{end}}>
+            <summary>Belege für das Amt ({{len .Proofs}})</summary>
+            {{if .Proofs}}
+            <div class="proof-grid">
+              {{range .Proofs}}
+              <div class="proof-item">
+                {{if .IsImage}}
+                <a href="/app/bewerbungen/proof/{{.ID}}" target="_blank" rel="noopener">
+                  <img class="proof-thumb" src="/app/bewerbungen/proof/{{.ID}}" alt="{{.Title}}" loading="lazy"/>
+                </a>
+                {{else}}
+                <a class="proof-pdf-badge" href="/app/bewerbungen/proof/{{.ID}}" target="_blank" rel="noopener">PDF</a>
+                {{end}}
+                <div class="proof-meta">
+                  <strong class="tiny">{{.Title}}</strong>
+                  <div class="row no-print" style="gap:.5rem;margin-top:.25rem">
+                    <a class="text-link subtle tiny" href="/app/bewerbungen/proof/{{.ID}}" target="_blank" rel="noopener">Ansehen</a>
+                    <a class="text-link subtle tiny" href="/app/bewerbungen/proof/{{.ID}}?download=1">Download</a>
+                    <form method="post" action="/app/bewerbungen/proof/delete" onsubmit="return confirm('Beleg löschen?');" style="margin:0">
+                      <input type="hidden" name="id" value="{{.ID}}"/>
+                      <button type="submit" class="text-danger-link tiny">Löschen</button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+              {{end}}
+            </div>
+            {{else}}
+            <p class="muted tiny" style="margin:.35rem 0 .6rem">Noch kein Screenshot oder PDF-Beleg hochgeladen.</p>
+            {{end}}
+            <form method="post" action="/app/bewerbungen/proof" enctype="multipart/form-data" class="row no-print proof-upload-row">
+              <input type="hidden" name="application_id" value="{{.ID}}"/>
+              <input name="title" placeholder="Beleg-Titel (z. B. Screenshot Bewerbung)" style="flex:1 1 180px"/>
+              <input type="file" name="proof" accept="image/jpeg,image/png,image/webp,application/pdf" required style="flex:1 1 220px"/>
+              <button type="submit" class="secondary sm">Beleg hochladen</button>
+            </form>
+          </details>
+        </div>
+      </article>
+      {{end}}
+    </div>
+
+    <p id="app-empty-filter" class="muted" hidden style="margin-top:.85rem">Keine Bewerbungen passen zu diesem Filter.</p>
+    {{else}}
+    <p class="muted">Noch keine Bewerbungen erfasst. Legen Sie oben Ihre erste Bewerbung an.</p>
+    {{end}}
+  </div>
+  </main>
+  {{template "footer" .}}
+</div>
+<script>
+(function(){
+  var filter = 'all';
+  var tbody = document.getElementById('app-tbody');
+  var tableWrap = document.getElementById('app-table-wrap');
+  var cardsWrap = document.getElementById('app-cards-wrap');
+  var rows = Array.prototype.slice.call(document.querySelectorAll('[data-app-item]'));
+  var cards = Array.prototype.slice.call(document.querySelectorAll('[data-app-card]'));
+  var filterBtns = document.querySelectorAll('[data-app-filter]');
+  var viewBtns = document.querySelectorAll('[data-app-view]');
+  var query = document.getElementById('app-query');
+  var sortSel = document.getElementById('app-sort');
+  var emptyMsg = document.getElementById('app-empty-filter');
+
+  function setView(mode){
+    if (mode !== 'cards') mode = 'list';
+    if (tableWrap) tableWrap.hidden = (mode !== 'list');
+    if (cardsWrap) cardsWrap.hidden = (mode !== 'cards');
+    viewBtns.forEach(function(b){ b.classList.toggle('is-active', b.getAttribute('data-app-view') === mode); });
+    try { localStorage.setItem('mw-app-view', mode); } catch(e) {}
+  }
+
+  function matches(el){
+    var st = el.getAttribute('data-status') || '';
+    var src = el.getAttribute('data-source') || '';
+    var hasQr = el.getAttribute('data-has-qr') === '1';
+    var amt = el.getAttribute('data-amt') === '1';
+    var amtSt = el.getAttribute('data-amt-status') || '';
+    var due = el.getAttribute('data-due') === '1';
+    var text = (el.getAttribute('data-search') || '').toLowerCase();
+    var q = (query && query.value || '').trim().toLowerCase();
+
+    var okFilter = true;
+    if (filter === 'active') okFilter = (st === 'beworben' || st === 'entwurf');
+    else if (filter === 'interview') okFilter = (st === 'gespraech' || st === 'angebot');
+    else if (filter === 'qr') okFilter = (src === 'qr' || hasQr);
+    else if (filter === 'amt_open') okFilter = (amt && amtSt === 'offen');
+    else if (filter === 'due') okFilter = due;
+
+    var okQuery = !q || text.indexOf(q) !== -1;
+    return okFilter && okQuery;
+  }
+
+  function applyFilter(){
+    var shown = 0;
+    rows.forEach(function(row){
+      var show = matches(row);
+      row.hidden = !show;
+      var id = row.getAttribute('data-id');
+      var det = tbody ? tbody.querySelector('[data-app-detail="' + id + '"]') : null;
+      if (det && !show) det.hidden = true;
+      if (show) shown++;
+    });
+    cards.forEach(function(card){
+      card.hidden = !matches(card);
+    });
+    if (emptyMsg) emptyMsg.hidden = (rows.length === 0 || shown > 0);
+  }
+
+  var statusRank = { gespraech: 1, angebot: 2, beworben: 3, entwurf: 4, zurueckgezogen: 5, absage: 6 };
+  function cmp(a, b, mode){
+    if (mode === 'date_asc') {
+      return (a.getAttribute('data-date') || '').localeCompare(b.getAttribute('data-date') || '');
+    }
+    if (mode === 'company') {
+      return (a.getAttribute('data-company') || '').localeCompare(b.getAttribute('data-company') || '', 'de');
+    }
+    if (mode === 'followup') {
+      var fa = a.getAttribute('data-followup') || '9999-99-99';
+      var fb = b.getAttribute('data-followup') || '9999-99-99';
+      return fa.localeCompare(fb);
+    }
+    if (mode === 'status') {
+      var sa = statusRank[a.getAttribute('data-status')] || 9;
+      var sb = statusRank[b.getAttribute('data-status')] || 9;
+      return sa - sb;
+    }
+    return (b.getAttribute('data-date') || '').localeCompare(a.getAttribute('data-date') || '');
+  }
+
+  function applySort(){
+    var mode = sortSel ? sortSel.value : 'date_desc';
+    if (tbody) {
+      rows.sort(function(a, b){ return cmp(a, b, mode); });
+      rows.forEach(function(row){
+        var id = row.getAttribute('data-id');
+        var det = tbody.querySelector('[data-app-detail="' + id + '"]');
+        tbody.appendChild(row);
+        if (det) tbody.appendChild(det);
+      });
+    }
+    if (cardsWrap) {
+      cards.sort(function(a, b){ return cmp(a, b, mode); });
+      cards.forEach(function(card){ cardsWrap.appendChild(card); });
+    }
+  }
+
+  document.addEventListener('click', function(e){
+    var toggle = e.target.closest('[data-app-toggle]');
+    if (toggle && tbody) {
+      var id = toggle.getAttribute('data-app-toggle');
+      var det = tbody.querySelector('[data-app-detail="' + id + '"]');
+      if (det) det.hidden = !det.hidden;
+    }
+  });
+
+  filterBtns.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      filter = btn.getAttribute('data-app-filter') || 'all';
+      filterBtns.forEach(function(b){ b.classList.toggle('is-active', b === btn); });
+      applyFilter();
+    });
+  });
+  viewBtns.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      setView(btn.getAttribute('data-app-view'));
+    });
+  });
+  if (query) query.addEventListener('input', applyFilter);
+  if (sortSel) sortSel.addEventListener('change', applySort);
+
+  var tplPick = document.getElementById('a-tpl-pick');
+  var coverBox = document.getElementById('a-cover');
+  if (tplPick && coverBox) {
+    tplPick.addEventListener('change', function(){
+      if (!tplPick.value) return;
+      var comp = (document.getElementById('a-company') && document.getElementById('a-company').value.trim()) || ('{' + '{FIRMA}' + '}');
+      var pos = (document.getElementById('a-pos') && document.getElementById('a-pos').value.trim()) || ('{' + '{POSITION}' + '}');
+      var contact = (document.getElementById('a-cname') && document.getElementById('a-cname').value.trim()) || ('{' + '{ANSPRECHPARTNER}' + '}');
+      var filled = tplPick.value
+        .replace(/\{\{FIRMA\}\}/g, comp)
+        .replace(/\{\{POSITION\}\}/g, pos)
+        .replace(/\{\{ANSPRECHPARTNER\}\}/g, contact);
+      coverBox.value = coverBox.value ? (coverBox.value + '\n\n' + filled) : filled;
+      tplPick.value = '';
+      coverBox.focus();
+    });
+  }
+
+  var savedView = 'list';
+  try { savedView = localStorage.getItem('mw-app-view') || 'list'; } catch(e) {}
+  setView(savedView);
+  applyFilter();
+})();
+</script>
+</body>
+</html>
+{{end}}

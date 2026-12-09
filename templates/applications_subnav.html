@@ -1,0 +1,8 @@
+{{define "app_subnav"}}
+<nav class="subnav-pills no-print" aria-label="Bewerbungs-Bereiche">
+  <a href="/app/bewerbungen" class="{{if eq .Path "/app/bewerbungen"}}is-active{{end}}">Liste &amp; Management</a>
+  <a href="/app/bewerbungen/vorlagen" class="{{if hasPrefix .Path "/app/bewerbungen/vorlagen"}}is-active{{end}}">Anschreiben &amp; Bausteine</a>
+  <a href="/app/bewerbungen/kalender" class="{{if hasPrefix .Path "/app/bewerbungen/kalender"}}is-active{{end}}">Kalender &amp; Nachhaken</a>
+  <a href="/app/bewerbungen/medien" class="{{if hasPrefix .Path "/app/bewerbungen/medien"}}is-active{{end}}">Bewerbungs-Medien</a>
+</nav>
+{{end}}

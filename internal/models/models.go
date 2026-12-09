@@ -247,3 +247,56 @@ type DocEventStat struct {
 	Downloads int
 	Total     int
 }
+
+type ApplicationProof struct {
+	ID            int64
+	ApplicationID int64
+	ProfileID     int64
+	Title         string
+	FilePath      string
+	MimeType      string
+	SizeBytes     int64
+	IsImage       bool
+	CreatedAt     time.Time
+}
+
+type Application struct {
+	ID             int64
+	ProfileID      int64
+	Company        string
+	Position       string
+	Status         string // entwurf | beworben | gespraech | angebot | absage | zurueckgezogen
+	AppliedAt      string // YYYY-MM-DD or free date
+	FollowUpAt     string
+	SourceType     string // qr | portal | direct | agency | network | other
+	SourceDetail   string
+	QRCodeID       int64
+	QRCodeLabel    string // joined from qr_codes
+	QRCopyCode     string // joined from qr_codes
+	JobURL         string
+	CoverLetter    string
+	JobDescription string
+	ContactName    string
+	ContactEmail   string
+	ContactPhone   string
+	ContactAddress string
+	IsAmtRequired  bool
+	AmtStatus      string // offen | nachgewiesen | nicht_noetig
+	AmtNote        string
+	Notes          string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	Proofs         []ApplicationProof
+}
+
+type CoverTemplate struct {
+	ID        int64
+	ProfileID int64
+	Title     string
+	Kind      string // vorlage | baustein
+	Subject   string
+	Body      string
+	SortOrder int
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}

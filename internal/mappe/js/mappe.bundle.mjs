@@ -185,7 +185,7 @@ function mappeFooterHtml(name, templateLabel, appUrl) {
   const base = (appUrl ?? "").replace(/\/$/, "");
   const privacyHref = base ? `${base}/datenschutz` : "/datenschutz";
   return `<footer><span>${esc(name)}</span><span>Bewerbungsmappe \xB7 ${esc(templateLabel)}</span></footer>
-<p class="privacy-note">Beim \xD6ffnen werden Besuch und Verweildauer anonym erfasst. <a href="${esc(privacyHref)}">Datenschutz</a></p>`;
+<p class="privacy-note">Beim \xD6ffnen kann Mappenwerk den Besuch und die aktive Verweildauer mit einer Sitzungskennung erfassen. <a href="${esc(privacyHref)}">Datenschutz</a></p>`;
 }
 function printButtonHtml(className = "btn") {
   return `<button type="button" class="${className} no-print" onclick="window.print()">Drucken</button>`;
@@ -250,7 +250,7 @@ a{color:inherit;text-decoration:none}
   .network-link::after{content:" (" attr(href) ")";font-size:9pt;color:#444}
 }
 `;
-function clientScripts(token, preview) {
+function clientScripts(token, preview, includeCrt) {
   const copyScript = `<script>
 (function(){
   document.addEventListener('click',function(e){
@@ -264,7 +264,7 @@ function clientScripts(token, preview) {
   });
 })();
 </script>`;
-  if (preview) return `${copyScript}${crtScript()}`;
+  if (preview) return `${copyScript}${includeCrt ? crtScript() : ""}`;
   return `${copyScript}<script>
 (function(){
   var token=${JSON.stringify(token)};
@@ -287,7 +287,7 @@ function clientScripts(token, preview) {
   function send(delta,ended,useBeacon){
     var clean=Math.max(0,Math.min(60000,Math.round(delta||0)));
     if(!ended&&clean<250)return;
-    var payload=JSON.stringify({publicationToken:token,visitorSession:visitor,activeMsDelta:clean,qrToken:qr||null,ended:!!ended});
+    var payload=JSON.stringify({publicationToken:token,visitorSession:visitor,eventId:makeId(),activeMsDelta:clean,qrToken:qr||null,ended:!!ended});
     if(useBeacon&&navigator.sendBeacon){
       try{if(navigator.sendBeacon('/api/dwell',new Blob([payload],{type:'application/json'})))return;}catch(_){}
     }
@@ -330,41 +330,198 @@ function clientScripts(token, preview) {
     if(ev.persisted){visible=document.visibilityState==='visible';last=Date.now();lastActive=Date.now();endedSent=false;}
   });
 })();
-</script>${crtScript()}`;
+</script>${includeCrt ? crtScript() : ""}`;
 }
 function crtScript() {
   return `<script>
 (function(){
-  function wire(root){
-    var inline=root.querySelector('.crt-set .crt-video');
-    var startBtn=root.querySelector('[data-crt-start]');
-    var led=root.querySelector('[data-crt-led]');
-    if(!inline)return;
-    function setLed(on){if(led)led.classList.toggle('is-on',!!on);}
-    inline.addEventListener('play',function(){setLed(true);});
-    inline.addEventListener('pause',function(){setLed(false);});
-    inline.addEventListener('ended',function(){
-      setLed(false);
-      root.classList.remove('is-playing');
-      if(startBtn) startBtn.hidden=false;
-    });
-    function start(){
-      root.classList.add('is-playing');
-      inline.controls=true;
-      inline.muted=false;
-      inline.currentTime=inline.currentTime||0;
-      var p=inline.play();
-      if(startBtn) startBtn.hidden=true;
-      setLed(true);
-      if(p&&p.catch)p.catch(function(){
-        if(startBtn) startBtn.hidden=false;
-        root.classList.remove('is-playing');
-        setLed(false);
-      });
-    }
-    if(startBtn) startBtn.addEventListener('click',start);
+  var CHANNELS=[
+    {id:'0',name:'KLAR',label:'CH 01 · KLAR'},
+    {id:'1',name:'RETRO',label:'CH 02 · RETRO'},
+    {id:'2',name:'MONO',label:'CH 03 · MONO'},
+    {id:'3',name:'PHOSPHOR',label:'CH 04 · PHOSPHOR'}
+  ];
+  function fmtTime(s){
+    if(!isFinite(s)||s<0)return '0:00';
+    var t=Math.floor(s),m=Math.floor(t/60),sec=t%60;
+    return m+':'+(sec<10?'0':'')+sec;
   }
-  document.querySelectorAll('[data-crt]').forEach(wire);
+  function wire(stage){
+    var root=stage.querySelector('[data-crt]');
+    if(!root)return;
+    var video=root.querySelector('.crt-video');
+    var startBtn=root.querySelector('[data-crt-start]');
+    var playBtn=root.querySelector('[data-crt-play]');
+    var muteBtn=root.querySelector('[data-crt-mute]');
+    var powerBtn=root.querySelector('[data-crt-power]');
+    var chBtn=root.querySelector('[data-crt-ch]');
+    var chLabel=root.querySelector('[data-crt-ch-label]');
+    var pipBtn=root.querySelector('[data-crt-pip]');
+    var zoomBtn=root.querySelector('[data-crt-zoom]');
+    var dockBackBtn=stage.querySelector('[data-crt-dock-back]');
+    var seek=root.querySelector('[data-crt-seek]');
+    var timeEl=root.querySelector('[data-crt-time]');
+    var durEl=root.querySelector('[data-crt-dur]');
+    var osd=root.querySelector('[data-crt-osd]');
+    var led=root.querySelector('[data-crt-led]');
+    var screen=root.querySelector('.crt-screen');
+    if(!video)return;
+
+    var chIdx=0;
+    var osdTimer=null;
+    var fxTimer=null;
+    var powered=false;
+    var seeking=false;
+    var hasSrc=!!(video.getAttribute('src')&&video.getAttribute('src').trim());
+
+    function showOsd(text){
+      if(!osd)return;
+      osd.textContent=text;
+      osd.classList.add('is-visible');
+      clearTimeout(osdTimer);
+      osdTimer=setTimeout(function(){osd.classList.remove('is-visible');},1800);
+    }
+    function flashStatic(){
+      root.classList.add('is-static');
+      clearTimeout(fxTimer);
+      fxTimer=setTimeout(function(){root.classList.remove('is-static');},230);
+    }
+    function syncUi(){
+      var playing=!video.paused&&!video.ended;
+      root.classList.toggle('is-on',powered);
+      root.classList.toggle('is-playing',playing);
+      root.classList.toggle('is-muted',!!video.muted);
+      if(led)led.classList.toggle('is-on',powered);
+      if(playBtn){
+        playBtn.textContent=playing?'\u275A\u275A':'\u25B6';
+        playBtn.setAttribute('aria-label',playing?'Pause':'Abspielen');
+        playBtn.title=playing?'Pause':'Abspielen';
+      }
+      if(muteBtn){
+        muteBtn.textContent=video.muted?'TON AUS':'TON';
+        muteBtn.setAttribute('aria-label',video.muted?'Ton einschalten':'Ton ausschalten');
+      }
+      if(timeEl){
+        var cur=fmtTime(video.currentTime);
+        var tot=isFinite(video.duration)&&video.duration>0?fmtTime(video.duration):'';
+        timeEl.textContent=tot?(cur+' / '+tot):cur;
+      }
+      if(seek&&!seeking&&isFinite(video.duration)&&video.duration>0){
+        seek.value=String(Math.round((video.currentTime/video.duration)*1000));
+      }
+    }
+    function powerOnAndPlay(){
+      if(!hasSrc){
+        powered=true;
+        root.classList.add('is-on');
+        flashStatic();
+        showOsd('VORSCHAU · BEREIT');
+        syncUi();
+        return;
+      }
+      if(!powered){
+        powered=true;
+        root.classList.add('is-on','is-booting');
+        setTimeout(function(){root.classList.remove('is-booting');},460);
+        flashStatic();
+      }
+      var p=video.play();
+      showOsd(CHANNELS[chIdx].label+' · \u25B6 PLAY');
+      syncUi();
+      if(p&&p.catch)p.catch(function(){syncUi();});
+    }
+    function powerOff(){
+      video.pause();
+      powered=false;
+      root.classList.add('is-shutoff');
+      setTimeout(function(){root.classList.remove('is-shutoff');},300);
+      showOsd('STANDBY');
+      syncUi();
+    }
+    function togglePlay(){
+      if(!powered||video.paused||video.ended){powerOnAndPlay();}
+      else{video.pause();showOsd('\u275A\u275A PAUSE');syncUi();}
+    }
+    function cycleChannel(){
+      chIdx=(chIdx+1)%CHANNELS.length;
+      var ch=CHANNELS[chIdx];
+      root.setAttribute('data-ch',ch.id);
+      if(chBtn)chBtn.style.setProperty('--knob-deg',(chIdx*48-48)+'deg');
+      if(chLabel)chLabel.textContent=ch.name;
+      flashStatic();
+      showOsd(ch.label);
+    }
+    function togglePip(force){
+      var next=typeof force==='boolean'?force:!root.classList.contains('is-pip');
+      if(next)root.classList.remove('is-theater');
+      root.classList.toggle('is-pip',next);
+      stage.classList.toggle('has-pip',next);
+      if(pipBtn)pipBtn.classList.toggle('is-active',next);
+      showOsd(next?'MINI-TV':'TV IM TEXT');
+    }
+    function toggleTheater(force){
+      var next=typeof force==='boolean'?force:!root.classList.contains('is-theater');
+      if(next){
+        root.classList.remove('is-pip');
+        stage.classList.remove('has-pip');
+        if(pipBtn)pipBtn.classList.remove('is-active');
+      }
+      root.classList.toggle('is-theater',next);
+      if(zoomBtn)zoomBtn.classList.toggle('is-active',next);
+      showOsd(next?'KINO-MODUS':'NORMAL');
+    }
+
+    video.addEventListener('loadedmetadata',function(){
+      if(durEl&&isFinite(video.duration)&&video.duration>0){
+        durEl.textContent=fmtTime(video.duration);
+        durEl.hidden=false;
+      }
+      syncUi();
+    });
+    video.addEventListener('timeupdate',syncUi);
+    video.addEventListener('play',function(){powered=true;syncUi();});
+    video.addEventListener('pause',syncUi);
+    video.addEventListener('volumechange',syncUi);
+    video.addEventListener('ended',function(){
+      showOsd('ENDE');
+      syncUi();
+    });
+
+    if(startBtn)startBtn.addEventListener('click',function(e){e.stopPropagation();powerOnAndPlay();});
+    if(playBtn)playBtn.addEventListener('click',togglePlay);
+    if(powerBtn)powerBtn.addEventListener('click',function(){if(powered)powerOff();else powerOnAndPlay();});
+    if(muteBtn)muteBtn.addEventListener('click',function(){
+      video.muted=!video.muted;
+      showOsd(video.muted?'TON AUS':'TON AN');
+      syncUi();
+    });
+    if(chBtn)chBtn.addEventListener('click',cycleChannel);
+    if(pipBtn)pipBtn.addEventListener('click',function(){togglePip();});
+    if(dockBackBtn)dockBackBtn.addEventListener('click',function(){togglePip(false);});
+    if(zoomBtn)zoomBtn.addEventListener('click',function(){toggleTheater();});
+    if(screen)screen.addEventListener('click',function(e){
+      if(e.target.closest('button,input'))return;
+      togglePlay();
+    });
+    if(seek){
+      seek.addEventListener('input',function(){
+        seeking=true;
+        if(isFinite(video.duration)&&video.duration>0){
+          video.currentTime=(Number(seek.value)/1000)*video.duration;
+          syncUi();
+        }
+      });
+      seek.addEventListener('change',function(){seeking=false;});
+    }
+    document.addEventListener('keydown',function(e){
+      if(e.key==='Escape'&&root.classList.contains('is-theater'))toggleTheater(false);
+    });
+    root.addEventListener('click',function(e){
+      if(root.classList.contains('is-theater')&&e.target===root)toggleTheater(false);
+    });
+    syncUi();
+  }
+  document.querySelectorAll('[data-crt-stage]').forEach(wire);
 })();
 </script>`;
 }
@@ -421,60 +578,183 @@ function videoHtml(snapshot, token, preview) {
   const useCrt = snapshot.videoCrt !== false;
   if (!useCrt) {
     if (preview) {
-      return `<p class="bodycopy">Ihr Bewerbungsvideo wird nach der Ver\xF6ffentlichung hier eingebettet.</p>`;
+      return `<video controls playsinline preload="metadata" data-preview-video src=""></video>`;
     }
     return `<video controls playsinline preload="metadata" src="/m/${esc(token)}/video"></video>`;
   }
   const src = preview ? "" : `/m/${esc(token)}/video`;
-  const screenInner = preview ? `<div class="crt-placeholder"><p>Video-Bewerbung</p><small>Nach der Ver\xF6ffentlichung hier abspielbar</small></div>` : `<video class="crt-video" playsinline preload="metadata" src="${src}"></video>
-       <button type="button" class="crt-start" data-crt-start>Start</button>`;
-  return `<div class="crt no-print" data-crt>
-  <div class="crt-set">
-    <div class="crt-bezel">
-      <div class="crt-screen">
-        <div class="crt-glass" aria-hidden="true"></div>
-        <div class="crt-scanlines" aria-hidden="true"></div>
-        ${screenInner}
+  const previewAttr = preview ? ` data-preview-video` : "";
+  const standbySub = preview ? "Nach Ver\xF6ffentlichung oder in der App-Vorschau abspielbar" : "Pers\xF6nliche Videovorstellung";
+  return `<div class="crt-stage no-print" data-crt-stage>
+  <div class="crt-dock-note">
+    <span>Video l\xE4uft im Mini-TV unten rechts.</span>
+    <button type="button" class="crt-dock-back" data-crt-dock-back>Fernseher zur\xFCckholen</button>
+  </div>
+  <div class="crt no-print" data-crt data-ch="0">
+    <div class="crt-set">
+      <div class="crt-antenna" aria-hidden="true">
+        <span class="crt-ear crt-ear-l"></span>
+        <span class="crt-ear crt-ear-r"></span>
       </div>
-      <div class="crt-chassis">
-        <span class="crt-brand" aria-hidden="true">MAPPE \xB7 CRT</span>
-        <span class="crt-led" data-crt-led aria-hidden="true"></span>
-        <span class="crt-hint">Hover = Vorschau gro\xDF</span>
+      <div class="crt-bezel">
+        <div class="crt-screen">
+          <video class="crt-video" playsinline preload="metadata"${previewAttr} src="${src}"></video>
+          <div class="crt-phosphor" aria-hidden="true"></div>
+          <div class="crt-scanlines" aria-hidden="true"></div>
+          <div class="crt-static" aria-hidden="true"></div>
+          <div class="crt-beam" aria-hidden="true"></div>
+          <div class="crt-glass" aria-hidden="true"></div>
+          <div class="crt-osd" data-crt-osd aria-live="polite">AV-1 \xB7 KLAR</div>
+          <div class="crt-standby">
+            <div class="crt-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="crt-standby-inner">
+              <span class="crt-av-tag">AV-1 \xB7 VIDEO-BEWERBUNG</span>
+              <span class="crt-dur" data-crt-dur hidden>0:00</span>
+              <button type="button" class="crt-start" data-crt-start>
+                <span class="crt-start-tri" aria-hidden="true">\u25B6</span>
+                <span>Einschalten</span>
+              </button>
+              <small>${standbySub}</small>
+            </div>
+            <div class="crt-bars crt-bars-bottom" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+        <div class="crt-controls">
+          <button type="button" class="crt-btn crt-btn-play" data-crt-play aria-label="Abspielen" title="Abspielen">\u25B6</button>
+          <input type="range" class="crt-seek" min="0" max="1000" value="0" data-crt-seek aria-label="Videoposition"/>
+          <span class="crt-time" data-crt-time>0:00</span>
+          <button type="button" class="crt-btn" data-crt-mute aria-label="Ton umschalten" title="Ton an/aus">TON</button>
+          <button type="button" class="crt-btn" data-crt-pip aria-label="Mini-TV umschalten" title="Mini-TV unten rechts">PiP</button>
+          <button type="button" class="crt-btn" data-crt-zoom aria-label="Kino-Modus umschalten" title="Kino-Modus">\u26F6</button>
+        </div>
+        <div class="crt-chassis">
+          <div class="crt-brand-wrap">
+            <button type="button" class="crt-power" data-crt-power aria-label="Fernseher ein-/ausschalten" title="Power">
+              <span class="crt-led" data-crt-led aria-hidden="true"></span>
+              <span>POWER</span>
+            </button>
+            <span class="crt-brand" aria-hidden="true">MAPPE \xB7 CRT</span>
+          </div>
+          <div class="crt-grille" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="crt-dials">
+            <button type="button" class="crt-knob-wrap" data-crt-ch aria-label="Bildmodus wechseln" title="Kanal / Bildmodus wechseln">
+              <span class="crt-knob" aria-hidden="true"></span>
+              <span class="crt-knob-meta"><b>CH</b><small data-crt-ch-label>KLAR</small></span>
+            </button>
+          </div>
+        </div>
       </div>
+      <div class="crt-neck" aria-hidden="true"></div>
+      <div class="crt-stand" aria-hidden="true"></div>
     </div>
-    <div class="crt-neck" aria-hidden="true"></div>
-    <div class="crt-stand" aria-hidden="true"></div>
   </div>
 </div>`;
 }
 var CRT_CSS = `
-.crt{position:fixed;top:14px;right:14px;z-index:70;width:min(210px,42vw);margin:0}
-.crt-set{display:flex;flex-direction:column;align-items:center;transform-origin:top right;transition:transform .22s ease;will-change:transform}
-.crt:hover .crt-set,.crt:focus-within .crt-set{transform:scale(2.25)}
-.crt-bezel{width:100%;background:linear-gradient(160deg,#3a3a3e 0%,#1c1c20 42%,#2a2a2e 100%);border-radius:18px 18px 14px 14px;padding:18px 18px 14px;box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
-.crt-screen{position:relative;aspect-ratio:4/3;background:#050608;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 3px #0b0b0d,inset 0 0 40px rgba(0,0,0,.65)}
-.crt-glass{position:absolute;inset:0;background:radial-gradient(120% 90% at 20% 10%,rgba(255,255,255,.14),transparent 45%),linear-gradient(180deg,rgba(255,255,255,.06),transparent 35%);pointer-events:none;z-index:3}
-.crt-scanlines{position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(255,255,255,.045) 0 1px,transparent 1px 3px);opacity:.35;pointer-events:none;z-index:2;mix-blend-mode:soft-light}
-.crt-video,.crt-placeholder{position:relative;z-index:1;width:100%;height:100%;object-fit:contain;background:#050608}
-.crt-video{display:block}
-.crt-placeholder{display:grid;place-content:center;text-align:center;color:#9aa3ad;gap:6px;padding:24px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-.crt-placeholder p{margin:0;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:#d8f36a}
-.crt-placeholder small{opacity:.8}
-.crt-start{position:absolute;left:50%;top:50%;z-index:4;transform:translate(-50%,-50%);appearance:none;border:1px solid rgba(216,243,106,.75);background:rgba(4,8,10,.78);color:#d8f36a;border-radius:999px;padding:8px 14px;font:700 11px/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.04em;cursor:pointer}
-.crt-start:hover{background:rgba(10,16,18,.95)}
-.crt-chassis{display:flex;align-items:center;gap:12px;margin-top:12px;min-height:28px}
-.crt-brand{font:700 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;color:rgba(255,255,255,.45);margin-right:auto}
-.crt-led{width:10px;height:10px;border-radius:50%;background:#3a1212;box-shadow:inset 0 0 0 1px rgba(0,0,0,.5);flex:0 0 auto}
-.crt-led.is-on{background:#ff4d4d;box-shadow:0 0 10px rgba(255,70,70,.85),inset 0 0 0 1px rgba(255,255,255,.2)}
-.crt-hint{font:600 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,255,255,.62)}
-.crt-neck{width:28%;height:14px;margin-top:-2px;background:linear-gradient(90deg,#2a2a2e,#4a4a50,#2a2a2e);border-radius:0 0 4px 4px}
-.crt-stand{width:46%;height:12px;background:linear-gradient(180deg,#3a3a40,#1a1a1e);border-radius:0 0 10px 10px;box-shadow:0 8px 16px rgba(0,0,0,.25)}
-.crt.is-playing .crt-start{display:none}
-@media(max-width:920px){
-  .crt{position:static;width:100%;max-width:560px;margin-top:22px}
-  .crt-set{transform:none!important}
+.crt-stage{margin-top:24px;max-width:640px;position:relative}
+.crt-dock-note{display:none;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:18px 20px;border:1px dashed var(--line,rgba(127,127,127,.4));border-radius:12px;font:500 13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+.crt-stage.has-pip .crt-dock-note{display:flex}
+.crt-dock-back{appearance:none;border:1px solid currentColor;background:transparent;color:inherit;border-radius:999px;padding:7px 14px;font:700 11px/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.04em;cursor:pointer}
+.crt-dock-back:hover{opacity:.8}
+
+.crt{width:100%;margin:0;position:relative}
+.crt-set{display:flex;flex-direction:column;align-items:center;position:relative;transition:transform .24s ease}
+.crt-antenna{position:relative;width:136px;height:28px;margin-bottom:-4px;pointer-events:none;z-index:0}
+.crt-ear{position:absolute;bottom:0;left:50%;width:3px;height:36px;background:linear-gradient(90deg,#646b75,#cfd6df,#555c65);border-radius:3px;transform-origin:bottom center}
+.crt-ear::after{content:"";position:absolute;top:-5px;left:50%;width:8px;height:8px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#6c747e)}
+.crt-ear-l{transform:translateX(-8px) rotate(-32deg)}
+.crt-ear-r{transform:translateX(6px) rotate(32deg)}
+
+.crt-bezel{position:relative;z-index:1;width:100%;background:linear-gradient(160deg,#3b3d42 0%,#1f2024 48%,#2b2d32 100%);border-radius:22px 22px 16px 16px;padding:18px 18px 14px;border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 48px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.16),inset 0 -3px 0 rgba(0,0,0,.4)}
+.crt.is-on .crt-bezel{box-shadow:0 24px 54px rgba(0,0,0,.44),0 0 36px rgba(216,243,106,.12),inset 0 1px 0 rgba(255,255,255,.16),inset 0 -3px 0 rgba(0,0,0,.4)}
+
+.crt-screen{position:relative;aspect-ratio:16/10;background:#040507;border-radius:16px/13px;overflow:hidden;cursor:pointer;box-shadow:inset 0 0 0 4px #0b0c0f,inset 0 0 48px rgba(0,0,0,.85)}
+.crt .crt-video{position:relative;z-index:1;width:100%;height:100%;max-width:none;margin:0;border-radius:0;object-fit:contain;background:#040507;display:block;transition:filter .2s ease}
+.crt[data-ch="0"] .crt-video{filter:contrast(1.02) saturate(1.04)}
+.crt[data-ch="1"] .crt-video{filter:contrast(1.12) saturate(1.24) sepia(.14)}
+.crt[data-ch="2"] .crt-video{filter:grayscale(1) contrast(1.22) brightness(1.03)}
+.crt[data-ch="3"] .crt-video{filter:grayscale(1) sepia(1) hue-rotate(68deg) saturate(2.1) contrast(1.16)}
+
+.crt-phosphor{position:absolute;inset:0;z-index:2;pointer-events:none;background:repeating-linear-gradient(90deg,rgba(255,0,0,.04) 0 1px,rgba(0,255,0,.04) 1px 2px,rgba(0,120,255,.04) 2px 3px);opacity:.12;transition:opacity .2s ease}
+.crt[data-ch="1"] .crt-phosphor,.crt[data-ch="3"] .crt-phosphor{opacity:.3}
+.crt-scanlines{position:absolute;inset:0;z-index:3;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(255,255,255,.05) 0 1px,transparent 1px 3px);opacity:.16;mix-blend-mode:soft-light;transition:opacity .2s ease}
+.crt[data-ch="1"] .crt-scanlines,.crt[data-ch="2"] .crt-scanlines{opacity:.38}
+.crt[data-ch="3"] .crt-scanlines{opacity:.46}
+.crt-glass{position:absolute;inset:0;z-index:4;pointer-events:none;background:radial-gradient(120% 90% at 18% 8%,rgba(255,255,255,.16),transparent 42%),radial-gradient(110% 110% at 50% 50%,transparent 62%,rgba(0,0,0,.48) 100%),linear-gradient(180deg,rgba(255,255,255,.05),transparent 28%)}
+
+.crt-static{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;background:repeating-radial-gradient(circle at 20% 30%,rgba(255,255,255,.28) 0 1px,transparent 1px 3px),repeating-linear-gradient(0deg,rgba(255,255,255,.16) 0 2px,rgba(0,0,0,.4) 2px 4px);background-size:14px 14px,100% 6px}
+.crt.is-static .crt-static{opacity:.78;animation:crt-snow .08s steps(2) infinite}
+@keyframes crt-snow{0%{background-position:0 0,0 0}50%{background-position:7px 4px,0 3px}100%{background-position:2px 9px,0 1px}}
+
+.crt-beam{position:absolute;inset:0;z-index:6;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#f4ffd2 0%,rgba(216,243,106,.75) 28%,rgba(12,18,14,.92) 70%)}
+.crt.is-booting .crt-beam{animation:crt-boot .45s cubic-bezier(.16,1,.3,1) forwards}
+.crt.is-shutoff .crt-beam{animation:crt-off .28s ease-out forwards}
+@keyframes crt-boot{0%{opacity:1;transform:scale(.04,.012)}45%{opacity:.95;transform:scale(1,.02)}100%{opacity:0;transform:scale(1,1)}}
+@keyframes crt-off{0%{opacity:.9;transform:scale(1,1)}50%{opacity:1;transform:scale(1,.018)}100%{opacity:0;transform:scale(.02,.015)}}
+
+.crt-osd{position:absolute;top:12px;left:14px;z-index:7;pointer-events:none;padding:4px 9px;border-radius:4px;background:rgba(4,12,8,.72);border:1px solid rgba(132,255,144,.32);color:#98ff9e;font:700 11px/1.1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;text-shadow:0 0 8px rgba(120,255,130,.55);opacity:0;transform:translateY(-4px);transition:opacity .2s ease,transform .2s ease}
+.crt-osd.is-visible{opacity:1;transform:translateY(0)}
+
+.crt-standby{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(circle at 50% 45%,#121a20 0%,#06080b 78%);transition:opacity .25s ease}
+.crt.is-on .crt-standby{opacity:0;pointer-events:none}
+.crt-bars{display:grid;grid-template-columns:repeat(6,1fr);height:7px;opacity:.72}
+.crt-bars i:nth-child(1){background:#e5e7eb}.crt-bars i:nth-child(2){background:#facc15}.crt-bars i:nth-child(3){background:#22d3ee}.crt-bars i:nth-child(4){background:#4ade80}.crt-bars i:nth-child(5){background:#e879f9}.crt-bars i:nth-child(6){background:#f87171}
+.crt-bars-bottom{opacity:.38;height:4px}
+.crt-standby-inner{display:grid;place-items:center;text-align:center;gap:10px;padding:18px;color:#cbd5e1}
+.crt-av-tag{font:700 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.16em;color:#d8f36a;opacity:.88}
+.crt-dur{font:700 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#e2e8f0;background:rgba(255,255,255,.08);padding:4px 9px;border-radius:999px}
+.crt-standby-inner small{font:500 11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:#94a3b8;max-width:34ch}
+.crt-start{appearance:none;display:inline-flex;align-items:center;gap:9px;border:1px solid rgba(216,243,106,.75);background:linear-gradient(180deg,rgba(24,34,26,.92),rgba(8,14,10,.96));color:#d8f36a;border-radius:999px;padding:11px 20px;font:700 12px/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45),0 0 18px rgba(216,243,106,.18);transition:transform .15s ease,box-shadow .15s ease}
+.crt-start:hover{transform:translateY(-1px) scale(1.03);box-shadow:0 10px 28px rgba(0,0,0,.55),0 0 24px rgba(216,243,106,.32)}
+.crt-start-tri{font-size:11px}
+
+.crt-controls{display:flex;align-items:center;gap:8px;margin-top:10px;padding:6px 8px;border-radius:8px;background:rgba(10,11,14,.62);border:1px solid rgba(255,255,255,.07)}
+.crt-btn{appearance:none;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#e2e8f0;border-radius:5px;padding:5px 8px;font:700 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;cursor:pointer;flex:0 0 auto;transition:background .14s,border-color .14s,color .14s}
+.crt-btn:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.28)}
+.crt-btn.is-active{border-color:#d8f36a;color:#d8f36a;background:rgba(216,243,106,.12)}
+.crt-btn-play{min-width:28px;text-align:center}
+.crt-seek{flex:1 1 auto;min-width:60px;height:4px;accent-color:#d8f36a;cursor:pointer;margin:0 2px}
+.crt-time{font:600 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#94a3b8;white-space:nowrap;flex:0 0 auto}
+
+.crt-chassis{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.07)}
+.crt-brand-wrap{display:flex;align-items:center;gap:10px;min-width:0}
+.crt-power{appearance:none;display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.35);color:rgba(255,255,255,.78);font:700 9px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.1em;cursor:pointer}
+.crt-power:hover{border-color:rgba(255,255,255,.32)}
+.crt-led{width:8px;height:8px;border-radius:50%;background:#4a1717;box-shadow:inset 0 0 0 1px rgba(0,0,0,.6);transition:background .2s,box-shadow .2s}
+.crt-led.is-on{background:#65ff7a;box-shadow:0 0 10px rgba(101,255,122,.9),inset 0 0 0 1px rgba(255,255,255,.35)}
+.crt-brand{font:700 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.16em;color:rgba(255,255,255,.46);white-space:nowrap}
+
+.crt-grille{display:flex;align-items:center;gap:4px;flex:1 1 auto;justify-content:center;max-width:140px;opacity:.45}
+.crt-grille i{display:block;width:2px;height:14px;border-radius:2px;background:#0a0b0e;box-shadow:1px 0 0 rgba(255,255,255,.12)}
+
+.crt-dials{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.crt-knob-wrap{appearance:none;border:0;background:transparent;padding:0;display:inline-flex;align-items:center;gap:8px;cursor:pointer;color:#cbd5e1}
+.crt-knob{width:26px;height:26px;border-radius:50%;position:relative;background:radial-gradient(circle at 35% 30%,#4d5159,#1a1c20 75%);border:1px solid rgba(255,255,255,.18);box-shadow:0 3px 6px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.2);transform:rotate(var(--knob-deg,-48deg));transition:transform .22s cubic-bezier(.22,1,.36,1)}
+.crt-knob::after{content:"";position:absolute;top:3px;left:50%;width:2px;height:7px;transform:translateX(-50%);border-radius:2px;background:#d8f36a}
+.crt-knob-meta{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;line-height:1}
+.crt-knob-meta b{font-size:9px;letter-spacing:.12em;color:rgba(255,255,255,.5)}
+.crt-knob-meta small{font-size:10px;font-weight:700;color:#d8f36a;letter-spacing:.06em}
+
+.crt-neck{width:26%;height:13px;margin-top:-2px;background:linear-gradient(90deg,#25272b,#474a52,#25272b);border-radius:0 0 4px 4px}
+.crt-stand{width:46%;height:11px;background:linear-gradient(180deg,#3a3c42,#18191d);border-radius:0 0 10px 10px;box-shadow:0 8px 18px rgba(0,0,0,.28)}
+
+.crt.is-pip{position:fixed;bottom:18px;right:18px;z-index:85;width:min(330px,calc(100vw - 24px));margin:0}
+.crt.is-pip .crt-antenna,.crt.is-pip .crt-neck,.crt.is-pip .crt-stand,.crt.is-pip .crt-grille,.crt.is-pip .crt-brand{display:none}
+.crt.is-pip .crt-bezel{padding:11px 11px 9px;border-radius:14px}
+.crt.is-pip .crt-controls{gap:5px;padding:5px 6px}
+.crt.is-pip .crt-time{display:none}
+
+.crt.is-theater{position:fixed;inset:0;z-index:95;width:100%;max-width:none;margin:0;padding:24px;display:grid;place-items:center;background:rgba(5,7,11,.88);backdrop-filter:blur(8px)}
+.crt.is-theater .crt-set{width:min(920px,94vw)}
+.crt.is-theater .crt-antenna,.crt.is-theater .crt-neck,.crt.is-theater .crt-stand{display:none}
+
+@media(max-width:640px){
+  .crt-bezel{padding:12px 12px 10px}
+  .crt-antenna{display:none}
+  .crt-brand,.crt-grille{display:none}
+  .crt-controls{flex-wrap:wrap}
+  .crt-seek{order:10;flex-basis:100%;margin:4px 0 0}
 }
-@media(max-width:640px){.crt-bezel{padding:12px}.crt-brand{display:none}.crt-hint{display:none}}
 `;
 function referencesHtml(snapshot, linkClass = "network-link") {
   const refs = snapshot.references ?? [];
@@ -1212,7 +1492,8 @@ function renderMappeHtml(snapshot, publicationToken, appUrl, opts = {}) {
   const preview = Boolean(opts.preview);
   const template = isPublishTemplate(snapshot.template) ? snapshot.template : "classic";
   const body = TEMPLATE_RENDERERS[template](snapshot, publicationToken, appUrl, preview);
-  return `${body}${clientScripts(publicationToken, preview)}</body></html>`;
+  const includeCrt = Boolean(snapshot.hasVideo && snapshot.videoCrt !== false);
+  return `${body}${clientScripts(publicationToken, preview, includeCrt)}</body></html>`;
 }
 var SECTION_LABELS = {
   header: "Name / Kopf",

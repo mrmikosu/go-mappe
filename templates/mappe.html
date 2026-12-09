@@ -8,38 +8,187 @@
 <body>
 <div class="app-shell">
   {{template "nav" .}}
-  <div class="wrap">
-  {{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
-  <header class="page-header">
-    <p class="page-eyebrow">Mappe</p>
-    <h1>Bewerbungsmappe</h1>
-    <p class="page-desc">Status, Live-Link und Veröffentlichung.</p>
+  <main class="wrap">
+  {{if .Flash}}<div class="flash"><span>{{.Flash}}</span></div>{{end}}
+  <header class="page-header page-header-row">
+    <div>
+      <p class="page-eyebrow">Mappe</p>
+      <h1>Bewerbungsmappe</h1>
+      <p class="page-desc">Veröffentlichungsstatus, Live-Link und Design-Einstellungen.</p>
+    </div>
+    <div class="page-actions">
+      <span id="unsaved-badge" class="unsaved-badge" hidden>Ungespeicherte Änderungen</span>
+      <a class="btn" href="#veroeffentlichung">{{if .PublicURL}}Design &amp; Vorschau{{else}}Jetzt veröffentlichen{{end}}</a>
+    </div>
   </header>
+
   {{if .Stale}}
-  <div class="banner warn">Profil neuer als die veröffentlichte Mappe — bitte aktualisieren.</div>
+  <div class="banner warn">
+    <span><strong>Profil neuer als die veröffentlichte Mappe:</strong> Aktualisieren Sie die Veröffentlichung, damit die Live-URL den aktuellen Stand zeigt.</span>
+    <form method="post" action="/app/mappe/publish" style="margin:0"><button type="submit" class="sm">Jetzt aktualisieren</button></form>
+  </div>
   {{end}}
+
   <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="row">
+          <h2 style="margin:0">Status &amp; Live-Link</h2>
+          {{if .PublicURL}}
+            {{if .Stale}}<span class="status-pill warn">Veraltet</span>{{else}}<span class="status-pill ok">Live</span>{{end}}
+          {{else}}
+            <span class="status-pill">Nicht veröffentlicht</span>
+          {{end}}
+          {{if .TemplateLabel}}<span class="status-pill">Vorlage: {{.TemplateLabel}}</span>{{end}}
+        </div>
+        {{if .PublicURL}}
+        <p class="muted" style="margin-top:.3rem">Veröffentlicht am {{.Pub.PublishedAt.Format "02.01.2006 · 15:04"}} Uhr</p>
+        {{end}}
+      </div>
+    </div>
+
     {{if .PublicURL}}
-      <p class="muted">Live-Link · Vorlage {{.TemplateLabel}}</p>
       <div class="live-box">{{.PublicURL}}</div>
-      <p class="muted">Veröffentlicht: {{.Pub.PublishedAt.Format "02.01.2006 15:04"}}</p>
       <div class="row" style="margin-top:1rem">
-        <button type="button" class="secondary" data-copy="{{.PublicURL}}">Kopieren</button>
-        <a class="btn" href="/app/mappe/veroeffentlichen">Einstellungen &amp; Vorschau</a>
-        <a class="btn secondary" href="{{.PublicURL}}" target="_blank" rel="noopener">Öffnen</a>
-        <form method="post" action="/app/mappe/publish"><button type="submit" class="secondary">Schnell aktualisieren</button></form>
-        <form method="post" action="/app/mappe/rotate" onsubmit="return confirm('Alten Mappe-Link ungültig machen?');">
-          <button type="submit" class="secondary">Token rotieren</button>
+        <button type="button" class="secondary" data-copy="{{.PublicURL}}">Link kopieren</button>
+        <a class="btn secondary" href="{{.PublicURL}}" target="_blank" rel="noopener">Öffnen ↗</a>
+        <a class="btn" href="#veroeffentlichung">Einstellungen &amp; Vorschau</a>
+        <form method="post" action="/app/mappe/publish" style="margin:0">
+          <button type="submit" class="secondary">Schnell aktualisieren</button>
         </form>
       </div>
     {{else}}
-      <p class="muted">Noch kein öffentlicher Link.</p>
-      <p><a class="btn" href="/app/mappe/veroeffentlichen">Jetzt veröffentlichen</a></p>
+      <p class="muted">Noch kein öffentlicher Link vorhanden. Wählen Sie eine Vorlage und veröffentlichen Sie Ihre erste Mappe.</p>
+      <p style="margin-bottom:0"><a class="btn" href="#veroeffentlichung">Jetzt veröffentlichen →</a></p>
     {{end}}
   </div>
+
+  {{if .PublicURL}}
+  <div class="card danger-card">
+    <div class="card-head">
+      <div>
+        <h2>Link-Sicherheit &amp; Token-Rotation</h2>
+        <p class="muted">Erzeugt eine neue geheime Mappe-URL. Der bisherige direkte Link wird sofort ungültig – bereits gedruckte QR-Codes zeigen automatisch auf die neue Adresse.</p>
+      </div>
+    </div>
+    <div class="row">
+      <form method="post" action="/app/mappe/rotate" onsubmit="return confirm('Alten Mappe-Link wirklich ungültig machen und neuen Link erzeugen?');" style="margin:0">
+        <button type="submit" class="btn danger sm">Mappe-Token rotieren</button>
+      </form>
+      <form method="post" action="/app/mappe/unpublish" onsubmit="return confirm('Mappe wirklich offline nehmen? Der aktuelle Link wird sofort deaktiviert.');" style="margin:0">
+        <button type="submit" class="btn secondary sm">Mappe offline nehmen</button>
+      </form>
+    </div>
   </div>
+  {{end}}
+  <div class="publish-layout" id="veroeffentlichung">
+    <div>
+      <form id="publish-form" method="post" action="/app/mappe/settings" class="card">
+        <div class="card-head">
+          <div>
+            <h2>Veröffentlichungseinstellungen</h2>
+            <p class="muted">Wechselt Design, Typografie und Farbpalette Ihrer öffentlichen Mappe.</p>
+          </div>
+        </div>
+        <input type="hidden" name="template" id="template-value" value="{{.Profile.PublishTemplate}}"/>
+        <div class="template-grid" id="template-grid" role="radiogroup" aria-label="Mappe-Vorlage">
+          {{range .Templates}}
+          <button type="button"
+            class="template-card {{if eq $.Profile.PublishTemplate .}}is-selected{{end}}"
+            data-template="{{.}}"
+            role="radio"
+            aria-checked="{{if eq $.Profile.PublishTemplate .}}true{{else}}false{{end}}">
+            <span class="template-card-head">
+              <strong>{{index $.TemplateLabels .}}</strong>
+              <span class="tpl-swatch" aria-hidden="true">
+                {{if eq . "classic"}}<i style="background:#17202b"></i><i style="background:#f3f0e9"></i><i style="background:#d8f36a"></i>
+                {{else if eq . "modern"}}<i style="background:#1a1917"></i><i style="background:#ede7dc"></i><i style="background:#d94c2c"></i>
+                {{else if eq . "dark"}}<i style="background:#0b0b0f"></i><i style="background:#1c1c24"></i><i style="background:#b6ff3b"></i>
+                {{else if eq . "folio"}}<i style="background:#111827"></i><i style="background:#f8fafc"></i><i style="background:#3b82f6"></i>
+                {{else if eq . "stage"}}<i style="background:#161210"></i><i style="background:#261f1b"></i><i style="background:#ff6b35"></i>
+                {{else if eq . "nord"}}<i style="background:#f8fafc"></i><i style="background:#1e3a5f"></i><i style="background:#38bdf8"></i>
+                {{else}}<i style="background:#000000"></i><i style="background:#222222"></i><i style="background:#a3e635"></i>{{end}}
+              </span>
+            </span>
+            <span class="hint">{{index $.TemplateHints .}}</span>
+          </button>
+          {{end}}
+        </div>
+
+        <h2 style="margin-top:1.5rem">Sektionen &amp; Reihenfolge</h2>
+        <p class="muted tiny" style="margin-bottom:.65rem">Sichtbarkeit umschalten und per Pfeil sortieren.</p>
+        <div id="section-list">
+          {{range $i, $s := .Sections}}
+          <div class="section-row" data-id="{{$s.ID}}">
+            <input type="hidden" name="section_id" value="{{$s.ID}}"/>
+            <button type="button" class="secondary sec-up" title="Nach oben" aria-label="{{index $.SectionLabels $s.ID}} nach oben">↑</button>
+            <button type="button" class="secondary sec-down" title="Nach unten" aria-label="{{index $.SectionLabels $s.ID}} nach unten">↓</button>
+            <label class="check-label grow">
+              <input type="checkbox" name="en_{{$s.ID}}" value="1" {{if $s.Enabled}}checked{{end}}/>
+              {{index $.SectionLabels $s.ID}}
+            </label>
+          </div>
+          {{end}}
+        </div>
+
+        <div style="margin-top:1rem;padding-top:.85rem;border-top:1px solid var(--border)">
+          <label class="check-label"><input type="checkbox" name="video_crt" value="1" {{if .Profile.PublishVideoCRT}}checked{{end}}/> Video mit CRT-Look darstellen</label>
+        </div>
+        <div class="row" style="margin-top:1.1rem">
+          <button type="submit" class="secondary">Einstellungen speichern</button>
+          <button type="submit" name="publish" value="1">Speichern und veröffentlichen</button>
+        </div>
+      </form>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Dokumente umbenennen</h2>
+            <p class="muted">Reihenfolge und Upload verwalten Sie im Profil.</p>
+          </div>
+          <a class="text-link" href="/app/profil#docs">Zum Profil →</a>
+        </div>
+        <ul class="doc-rename-list">
+          {{range .Docs}}
+          <li>
+            <form method="post" action="/app/docs/rename" class="row" style="margin:0">
+              <input type="hidden" name="id" value="{{.ID}}"/>
+              <input type="hidden" name="return_to" value="mappe"/>
+              <input name="title" value="{{.Title}}" class="grow" aria-label="Dokumenttitel"/>
+              <button type="submit" class="secondary sm">Speichern</button>
+            </form>
+          </li>
+          {{else}}
+          <li class="muted">Keine PDFs vorhanden — im Profil hochladen.</li>
+          {{end}}
+        </ul>
+      </div>
+
+    </div>
+
+    <aside class="preview-pane card">
+      <div class="card-head">
+        <div>
+          <h2>Live-Vorschau</h2>
+          <p class="muted tiny">Spiegelt Ihre aktuelle Auswahl in Echtzeit.</p>
+        </div>
+      </div>
+      <div class="preview-toolbar">
+        <button type="button" class="secondary sm is-active" id="prev-desktop">Desktop</button>
+        <button type="button" class="secondary sm" id="prev-mobile">Mobil (390px)</button>
+        <button type="button" class="secondary sm" id="prev-refresh">Aktualisieren</button>
+        <button type="button" class="secondary sm" id="prev-tab">Neuer Tab ↗</button>
+      </div>
+      <div class="preview-frame-wrap" id="preview-wrap">
+        <div id="preview-loading" class="preview-loading" hidden>Vorschau wird gerendert…</div>
+        <iframe id="preview-frame" title="Mappe-Vorschau" sandbox="allow-scripts allow-same-origin"></iframe>
+      </div>
+    </aside>
+  </div>
+  </main>
   {{template "footer" .}}
 </div>
+<script src="/static/js/mappe-editor.js" defer></script>
 </body>
 </html>
 {{end}}

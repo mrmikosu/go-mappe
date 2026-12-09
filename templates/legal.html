@@ -2,29 +2,33 @@
 <!doctype html>
 <html lang="de">
 <head>
-  <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  {{template "head" .}}
   <title>{{.Title}} · Mappenwerk</title>
-  <link rel="stylesheet" href="/static/css/app.css"/>
 </head>
 <body>
-<div class="wrap">
-  <p><a href="/">← Start</a></p>
-  <h1>{{.Title}}</h1>
-  {{if eq .Kind "impressum"}}
-  <div class="card">
-    <p><strong>Mappenwerk</strong></p>
-    <p>Michael Wollgramm<br/>Krokusstrasse 86<br/>12357 Berlin<br/>Deutschland</p>
-    <p>E-Mail: <a href="mailto:bewerbung@wollgramm.de">bewerbung@wollgramm.de</a><br/>Telefon: 030-66623236</p>
-    <p class="muted"><a href="/datenschutz">Zur Datenschutzerklärung</a></p>
+<div class="app-shell">
+  <div class="wrap" style="max-width:44rem">
+    <div class="row" style="justify-content:space-between;margin-bottom:1.5rem">
+      <a class="text-link" href="/">← Startseite</a>
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Farbschema wechseln" aria-pressed="false">Hell</button>
+    </div>
+    <p class="page-eyebrow">Rechtliches</p>
+    <h1>{{.Title}}</h1>
+    {{if eq .Kind "impressum"}}
+    <div class="card">
+      <p><strong>Mappenwerk</strong></p>
+      <p>Michael Wollgramm<br/>Krokusstrasse 86<br/>12357 Berlin<br/>Deutschland</p>
+      <p>E-Mail: <a href="mailto:bewerbung@wollgramm.de">bewerbung@wollgramm.de</a><br/>Telefon: 030-66623236</p>
+      <p class="muted" style="margin-bottom:0"><a href="/datenschutz">Zur Datenschutzerklärung →</a></p>
+    </div>
+    {{else}}
+    <div class="card">
+      <p>Diese App speichert Profildaten, Medien und Nutzungsstatistiken (QR-Scans, Verweildauer) lokal in einer SQLite-Datenbank auf dem Server.</p>
+      <p>Öffentliche Mappe-Links sind token-geschützt. Es werden keine Tracking-Cookies von Drittanbietern gesetzt.</p>
+      <p style="margin-bottom:0">Verantwortlich: Michael Wollgramm — siehe <a href="/impressum">Impressum</a>.</p>
+    </div>
+    {{end}}
   </div>
-  {{else}}
-  <div class="card">
-    <p>Diese App speichert Profildaten, Medien und Nutzungsstatistiken (QR-Scans, Verweildauer) lokal in einer SQLite-Datenbank auf dem Server.</p>
-    <p>Öffentliche Mappe-Links sind token-geschützt. Es werden keine Tracking-Cookies von Drittanbietern gesetzt.</p>
-    <p>Verantwortlich: Michael Wollgramm — siehe <a href="/impressum">Impressum</a>.</p>
-  </div>
-  {{end}}
 </div>
 </body>
 </html>

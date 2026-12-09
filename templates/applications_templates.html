@@ -1,0 +1,240 @@
+{{define "applications_templates.html"}}
+<!doctype html>
+<html lang="de">
+<head>
+  {{template "head" .}}
+  <title>Anschreiben &amp; Bausteine · Bewerbungen</title>
+</head>
+<body>
+<div class="app-shell">
+  {{template "nav" .}}
+  <main class="wrap">
+  {{if .Flash}}<div class="flash"><span>{{.Flash}}</span></div>{{end}}
+
+  <header class="page-header page-header-row">
+    <div>
+      <p class="page-eyebrow">Bewerbungen</p>
+      <h1>Anschreiben-Vorlagen &amp; Profil-Bausteine</h1>
+      <p class="page-desc">Speist sich direkt aus Ihrem Profil (Kurzbio, Skills, Werdegang, Kontakt) und stellt wiederverwendbare Vorlagen bereit.</p>
+    </div>
+    <div class="page-actions no-print">
+      <a class="btn secondary" href="/app/profil">Profil-Daten anpassen →</a>
+    </div>
+  </header>
+
+  {{template "app_subnav" .}}
+
+  <div class="tpl-layout">
+    <div class="stack" style="gap:1.1rem">
+      <div class="card" style="margin-bottom:0">
+        <div class="card-head">
+          <div>
+            <h2>{{if gt .EditTplID 0}}Vorlage bearbeiten{{else}}Neue Vorlage / Baustein{{end}}</h2>
+            <p class="muted">Platzhalter wie <code>{{"{{FIRMA}}"}}</code>, <code>{{"{{POSITION}}"}}</code>, <code>{{"{{ANSPRECHPARTNER}}"}}</code> werden beim Testen ersetzt.</p>
+          </div>
+          {{if gt .EditTplID 0}}<a class="btn secondary sm" href="/app/bewerbungen/vorlagen">Neu anlegen</a>{{end}}
+        </div>
+
+        {{if gt .EditTplID 0}}
+          {{range .Templates}}
+          {{if eq $.EditTplID .ID}}
+          <form method="post" action="/app/bewerbungen/vorlagen/update" class="stack" id="tpl-form">
+            <input type="hidden" name="id" value="{{.ID}}"/>
+            <div class="grid grid-2">
+              <div class="field"><label for="t-title">Titel *</label><input id="t-title" name="title" value="{{.Title}}" required/></div>
+              <div class="field"><label for="t-kind">Typ</label>
+                <select id="t-kind" name="kind">
+                  <option value="vorlage" {{if eq .Kind "vorlage"}}selected{{end}}>Komplettes Anschreiben</option>
+                  <option value="baustein" {{if eq .Kind "baustein"}}selected{{end}}>Textbaustein</option>
+                </select>
+              </div>
+            </div>
+            <div class="field"><label for="t-subj">Betreff (optional)</label><input id="t-subj" name="subject" value="{{.Subject}}" placeholder="Bewerbung als {{"{{POSITION}}"}}"/></div>
+            <div class="field">
+              <label for="t-body">Text *</label>
+              <div class="row" style="gap:.35rem;margin-bottom:.4rem">
+                <button type="button" class="btn secondary sm" data-insert-token="{{"{{FIRMA}}"}}">+ Firma</button>
+                <button type="button" class="btn secondary sm" data-insert-token="{{"{{POSITION}}"}}">+ Position</button>
+                <button type="button" class="btn secondary sm" data-insert-token="{{"{{ANSPRECHPARTNER}}"}}">+ Ansprechpartner</button>
+                <button type="button" class="btn secondary sm" data-insert-token="{{$.Today}}">+ Datum</button>
+              </div>
+              <textarea id="t-body" name="body" rows="9" required>{{.Body}}</textarea>
+            </div>
+            <div class="row">
+              <button type="submit">Änderungen speichern</button>
+              <a class="btn secondary" href="/app/bewerbungen/vorlagen">Abbrechen</a>
+            </div>
+          </form>
+          {{end}}
+          {{end}}
+        {{else}}
+        <form method="post" action="/app/bewerbungen/vorlagen" class="stack" id="tpl-form">
+          <div class="grid grid-2">
+            <div class="field"><label for="t-title">Titel *</label><input id="t-title" name="title" required placeholder="z. B. Eventmanagement – Standard"/></div>
+            <div class="field"><label for="t-kind">Typ</label>
+              <select id="t-kind" name="kind">
+                <option value="vorlage">Komplettes Anschreiben</option>
+                <option value="baustein">Textbaustein</option>
+              </select>
+            </div>
+          </div>
+          <div class="field"><label for="t-subj">Betreff (optional)</label><input id="t-subj" name="subject" placeholder="Bewerbung als {{"{{POSITION}}"}}"/></div>
+          <div class="field">
+            <label for="t-body">Text *</label>
+            <div class="row" style="gap:.35rem;margin-bottom:.4rem">
+              <button type="button" class="btn secondary sm" data-insert-token="{{"{{FIRMA}}"}}">+ Firma</button>
+              <button type="button" class="btn secondary sm" data-insert-token="{{"{{POSITION}}"}}">+ Position</button>
+              <button type="button" class="btn secondary sm" data-insert-token="{{"{{ANSPRECHPARTNER}}"}}">+ Ansprechpartner</button>
+              <button type="button" class="btn secondary sm" data-insert-token="{{.Today}}">+ Datum</button>
+              <button type="button" class="btn secondary sm" id="load-starter-btn">Starter aus Profil laden</button>
+            </div>
+            <textarea id="t-body" name="body" rows="9" required placeholder="Klicken Sie rechts auf einen Profil-Baustein oder starten Sie mit dem Starter-Anschreiben…"></textarea>
+          </div>
+          <div><button type="submit">Vorlage speichern</button></div>
+        </form>
+        <textarea id="starter-body-src" hidden>{{.StarterBody}}</textarea>
+        {{end}}
+      </div>
+
+      <div class="card" style="margin-bottom:0">
+        <div class="card-head">
+          <div>
+            <h2>Gespeicherte Vorlagen &amp; Bausteine ({{len .Templates}})</h2>
+            <p class="muted">Platzhalter testen, direkt kopieren oder in eine neue Bewerbung übernehmen.</p>
+          </div>
+        </div>
+        <div class="grid grid-3" style="margin-bottom:.9rem">
+          <div class="field"><label for="ph-firma">Test: Firma</label><input id="ph-firma" placeholder="Muster GmbH"/></div>
+          <div class="field"><label for="ph-pos">Test: Position</label><input id="ph-pos" placeholder="Projektmanager"/></div>
+          <div class="field"><label for="ph-contact">Test: Ansprechpartner</label><input id="ph-contact" placeholder="Frau Weber"/></div>
+        </div>
+
+        {{if .Templates}}
+        <div class="app-list">
+          {{range .Templates}}
+          <article class="app-card" data-tpl-card>
+            <div class="app-card-head">
+              <div>
+                <div class="analytics-title-row">
+                  <span class="status-pill {{if eq .Kind "vorlage"}}ok{{end}}">{{if eq .Kind "baustein"}}Baustein{{else}}Vorlage{{end}}</span>
+                  {{if .Subject}}<span class="muted tiny">{{.Subject}}</span>{{end}}
+                </div>
+                <h3 class="app-card-title">{{.Title}}</h3>
+              </div>
+              <div class="qr-card-actions">
+                <button type="button" class="btn secondary sm" data-copy-rendered>Kopieren</button>
+                <a class="btn sm" href="/app/bewerbungen?tpl={{.ID}}">Für Bewerbung nutzen →</a>
+                <a class="btn secondary sm" href="/app/bewerbungen/vorlagen?edit={{.ID}}">Bearbeiten</a>
+                <form method="post" action="/app/bewerbungen/vorlagen/delete" onsubmit="return confirm('Vorlage löschen?');" style="margin:0">
+                  <input type="hidden" name="id" value="{{.ID}}"/>
+                  <button type="submit" class="btn danger sm">✕</button>
+                </form>
+              </div>
+            </div>
+            <div class="app-text-panel" style="margin-top:.65rem">
+              <pre class="app-pre" data-tpl-raw="{{.Body}}">{{.Body}}</pre>
+            </div>
+          </article>
+          {{end}}
+        </div>
+        {{else}}
+        <p class="muted" style="margin:0">Noch keine eigenen Vorlagen gespeichert. Klicken Sie oben auf „Starter aus Profil laden“ und speichern Sie Ihre erste Vorlage.</p>
+        {{end}}
+      </div>
+    </div>
+
+    <aside class="card" style="margin-bottom:0">
+      <div class="card-head">
+        <div>
+          <h2>Aus Ihrem Profil gespeist</h2>
+          <p class="muted">Live-Daten aus Profil &amp; Werdegang – mit einem Klick kopieren oder in den Editor einfügen.</p>
+        </div>
+      </div>
+      <div class="stack" style="gap:.75rem">
+        {{range .Snippets}}
+        <div class="card-subtle">
+          <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:.35rem">
+            <div>
+              <strong style="font-size:.9rem">{{.Label}}</strong>
+              <div class="muted tiny">{{.Hint}}</div>
+            </div>
+          </div>
+          <pre class="app-pre" style="font-size:.8rem;margin-bottom:.5rem">{{.Text}}</pre>
+          <div class="row" style="gap:.4rem">
+            <button type="button" class="btn secondary sm" data-insert-snippet="{{.Text}}">In Editor einfügen</button>
+            <button type="button" class="btn secondary sm" data-copy="{{.Text}}">Kopieren</button>
+          </div>
+        </div>
+        {{end}}
+      </div>
+    </aside>
+  </div>
+  </main>
+  {{template "footer" .}}
+</div>
+<script>
+(function(){
+  var bodyEl = document.getElementById('t-body');
+  var starterSrc = document.getElementById('starter-body-src');
+  var loadStarter = document.getElementById('load-starter-btn');
+
+  function insertAtCursor(txt){
+    if (!bodyEl) return;
+    var start = bodyEl.selectionStart || bodyEl.value.length;
+    var end = bodyEl.selectionEnd || bodyEl.value.length;
+    var before = bodyEl.value.slice(0, start);
+    var after = bodyEl.value.slice(end);
+    var sep = (before && !before.endsWith('\n') && txt.indexOf('\n') !== -1) ? '\n\n' : '';
+    bodyEl.value = before + sep + txt + after;
+    bodyEl.focus();
+  }
+
+  document.addEventListener('click', function(e){
+    var tok = e.target.closest('[data-insert-token]');
+    if (tok) { insertAtCursor(tok.getAttribute('data-insert-token') || ''); return; }
+    var snip = e.target.closest('[data-insert-snippet]');
+    if (snip) { insertAtCursor(snip.getAttribute('data-insert-snippet') || ''); return; }
+    var cp = e.target.closest('[data-copy-rendered]');
+    if (cp) {
+      var card = cp.closest('[data-tpl-card]');
+      var pre = card ? card.querySelector('[data-tpl-raw]') : null;
+      if (pre && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(pre.textContent).then(function(){
+          var orig = cp.textContent;
+          cp.textContent = '✓ Kopiert';
+          setTimeout(function(){ cp.textContent = orig; }, 1400);
+        }).catch(function(){});
+      }
+    }
+  });
+
+  if (loadStarter && starterSrc && bodyEl) {
+    loadStarter.addEventListener('click', function(){
+      bodyEl.value = starterSrc.value;
+      var titleEl = document.getElementById('t-title');
+      if (titleEl && !titleEl.value) titleEl.value = 'Standard-Anschreiben';
+      bodyEl.focus();
+    });
+  }
+
+  var phF = document.getElementById('ph-firma');
+  var phP = document.getElementById('ph-pos');
+  var phC = document.getElementById('ph-contact');
+  function renderPlaceholders(){
+    var f = (phF && phF.value.trim()) || ('{' + '{FIRMA}' + '}');
+    var p = (phP && phP.value.trim()) || ('{' + '{POSITION}' + '}');
+    var c = (phC && phC.value.trim()) || ('{' + '{ANSPRECHPARTNER}' + '}');
+    document.querySelectorAll('[data-tpl-raw]').forEach(function(pre){
+      var raw = pre.getAttribute('data-tpl-raw') || '';
+      pre.textContent = raw
+        .replace(/\{\{FIRMA\}\}/g, f)
+        .replace(/\{\{POSITION\}\}/g, p)
+        .replace(/\{\{ANSPRECHPARTNER\}\}/g, c);
+    });
+  }
+  [phF, phP, phC].forEach(function(inp){ if (inp) inp.addEventListener('input', renderPlaceholders); });
+})();
+</script>
+</body>
+</html>
+{{end}}

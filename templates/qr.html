@@ -8,29 +8,57 @@
 <body>
 <div class="app-shell">
   {{template "nav" .}}
-  <div class="wrap">
-  {{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
-  <header class="page-header">
-    <p class="page-eyebrow">QR-Verwaltung</p>
-    <h1>Ausgegebene Druckkarten</h1>
-    <p class="page-desc">Empfänger, Ausgabedatum, Notizen und Status für jeden einzelnen gedruckten QR-Code pflegen.</p>
+  <main class="wrap">
+  {{if .Flash}}<div class="flash"><span>{{.Flash}}</span></div>{{end}}
+  <header class="page-header page-header-row">
+    <div>
+      <p class="page-eyebrow">QR-Verwaltung</p>
+      <h1>Ausgegebene Druckkarten</h1>
+      <p class="page-desc">Empfänger, Ausgabedatum, Notizen und Status für jeden einzelnen gedruckten QR-Code pflegen.</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn secondary" href="/app/kurzinfos#qr-design">QR-Design &amp; Logo</a>
+      <a class="btn secondary" href="/app/analytics">Zur Auswertung →</a>
+    </div>
   </header>
-  {{if not .Pub}}<div class="error">Mappe noch nicht veröffentlicht. Einzel-QR und Serien brauchen eine Live-Mappe.</div>{{end}}
+  {{if not .Pub}}<div class="error">Mappe noch nicht veröffentlicht. Einzel-QR und Serien brauchen eine Live-Mappe. <a href="/app/mappe#veroeffentlichung">Jetzt veröffentlichen →</a></div>
+  {{else if .Stale}}<div class="banner warn"><span><strong>Mappe veraltet:</strong> Änderungen im Profil sind noch nicht veröffentlicht.</span><a class="btn secondary sm" href="/app/mappe">Mappe aktualisieren →</a></div>{{end}}
 
   <div class="card">
     <div class="card-head">
-      <h2>Einzelnen QR anlegen</h2>
-      <p class="muted">Zusätzlich zu Druckkarten-Serien — z.&nbsp;B. für digitale Weitergabe.</p>
+      <div>
+        <h2>Einzelnen QR anlegen</h2>
+        <p class="muted">Zusätzlich zu Druckkarten-Serien — z.&nbsp;B. für digitale Weitergabe oder E-Mail-Signaturen.</p>
+      </div>
     </div>
-    <form method="post" action="/app/qr" class="row">
-      <input name="label" placeholder="Name / Label" {{if not .Pub}}disabled{{end}}/>
-      <button type="submit" {{if not .Pub}}disabled{{end}}>Anlegen</button>
+    <form method="post" action="/app/qr" class="row" style="margin:0">
+      <input name="label" placeholder="Name / Label (z. B. LinkedIn Profil)" class="grow" {{if not .Pub}}disabled{{end}}/>
+      <button type="submit" {{if not .Pub}}disabled{{end}}>QR anlegen</button>
     </form>
   </div>
 
   <div class="card" id="qr-manage" data-serie-filter="{{.SerieFilter}}">
+    <div class="qr-stats-bar" role="group" aria-label="Status-Übersicht">
+      <button type="button" class="qr-stat-pill is-active" data-qr-filter="all">
+        <span>Gesamt</span>
+        <strong data-qr-count="all">0</strong>
+      </button>
+      <button type="button" class="qr-stat-pill" data-qr-filter="assigned">
+        <span>Ausgegeben</span>
+        <strong data-qr-count="assigned">0</strong>
+      </button>
+      <button type="button" class="qr-stat-pill" data-qr-filter="free">
+        <span>Noch frei</span>
+        <strong data-qr-count="free">0</strong>
+      </button>
+      <button type="button" class="qr-stat-pill" data-qr-filter="paused">
+        <span>Pausiert</span>
+        <strong data-qr-count="paused">0</strong>
+      </button>
+    </div>
+
     <div class="qr-toolbar">
-      <div class="qr-search">
+      <div class="qr-search field">
         <label for="qr-query">Suche</label>
         <input id="qr-query" type="search" placeholder="Code, Firma, Notiz…" autocomplete="off"/>
       </div>
@@ -48,7 +76,7 @@
       {{else}}
       <p class="muted">Nach Serien gruppiert</p>
       {{end}}
-      <button type="button" class="btn secondary" id="qr-csv-export">CSV exportieren</button>
+      <button type="button" class="btn secondary sm" id="qr-csv-export">Sichtbare als CSV exportieren</button>
     </div>
 
     {{if .Groups}}
@@ -82,16 +110,31 @@
                   {{else}}
                   <span class="status-pill ok">Aktiv</span>
                   {{end}}
-                  <span class="muted tiny">Ex. {{if .CopyIndex}}{{.CopyIndex}}{{else}}–{{end}} · {{.ScanCount}} Scans</span>
+                  <span class="muted tiny tabular">Ex. {{if .CopyIndex}}{{.CopyIndex}}{{else}}–{{end}} · {{.ScanCount}} Scans</span>
+                </div>
+                <div class="qr-recipient-summary">
+                  {{if .RecipientName}}
+                    <strong>{{.RecipientName}}</strong>
+                  {{else}}
+                    <span class="muted">Noch nicht ausgegeben</span>
+                  {{end}}
+                  {{if .GivenAt}}<span class="muted tiny">· am {{.GivenAt}}</span>{{end}}
+                  {{if .Note}}<span class="muted tiny">· „{{.Note}}“</span>{{end}}
                 </div>
                 <p class="label-meta">{{if .ShortCardTitle}}{{.ShortCardTitle}}{{else}}{{.Label}}{{end}}</p>
               </div>
               <div class="qr-card-actions">
+                {{$linkedApp := index $.AppByQR .ID}}
+                {{if $linkedApp.ID}}
+                <a class="btn secondary sm" href="/app/bewerbungen?edit={{$linkedApp.ID}}" title="Verknüpfte Bewerbung öffnen">Bewerbung: {{$linkedApp.Company}}</a>
+                {{else}}
+                <a class="btn secondary sm" href="/app/bewerbungen?qr_id={{.ID}}">Bewerbung erfassen →</a>
+                {{end}}
                 {{if .CopyCode}}
-                <button type="button" class="btn secondary" data-copy="{{.CopyCode}}">Code kopieren</button>
+                <button type="button" class="btn secondary sm" data-copy="{{.CopyCode}}">Code kopieren</button>
                 {{end}}
                 {{if .SVGPath}}
-                <a class="btn secondary" href="/app/qr/{{.ID}}/svg">SVG ↓</a>
+                <a class="btn secondary sm" href="/app/qr/{{.ID}}/svg">SVG ↓</a>
                 {{end}}
                 <form method="post" action="/app/qr/update">
                   <input type="hidden" name="id" value="{{.ID}}"/>
@@ -99,36 +142,41 @@
                   {{if $.SerieFilter}}<input type="hidden" name="serie" value="{{$.SerieFilter}}"/>{{end}}
                   {{if eq .Status "paused"}}
                   <input type="hidden" name="status" value="active"/>
-                  <button type="submit">Reaktivieren</button>
+                  <button type="submit" class="sm">Reaktivieren</button>
                   {{else}}
                   <input type="hidden" name="status" value="paused"/>
-                  <button type="submit" class="secondary">Pausieren</button>
+                  <button type="submit" class="secondary sm">Pausieren</button>
                   {{end}}
                 </form>
               </div>
             </div>
 
-            <form method="post" action="/app/qr/update" class="qr-card-form">
-              <input type="hidden" name="id" value="{{.ID}}"/>
-              {{if $.SerieFilter}}<input type="hidden" name="serie" value="{{$.SerieFilter}}"/>{{end}}
-              <div class="grid grid-2">
-                <div>
-                  <label>Empfänger / Unternehmen</label>
-                  <input name="recipient_name" value="{{.RecipientName}}" placeholder="z. B. Muster GmbH · Frau Beispiel" maxlength="140"/>
+            <details class="qr-card-details">
+              <summary>Empfänger &amp; Notiz bearbeiten</summary>
+              <form method="post" action="/app/qr/update" class="qr-card-form">
+                <input type="hidden" name="id" value="{{.ID}}"/>
+                {{if $.SerieFilter}}<input type="hidden" name="serie" value="{{$.SerieFilter}}"/>{{end}}
+                <div class="grid grid-2">
+                  <div class="field">
+                    <label>Empfänger / Unternehmen</label>
+                    <input name="recipient_name" value="{{.RecipientName}}" placeholder="z. B. Muster GmbH · Frau Beispiel" maxlength="140"/>
+                  </div>
+                  <div class="field">
+                    <label>Ausgegeben am</label>
+                    <input type="date" name="given_at" value="{{.GivenAt}}"/>
+                  </div>
                 </div>
-                <div>
-                  <label>Ausgegeben am</label>
-                  <input type="date" name="given_at" value="{{.GivenAt}}"/>
+                <div class="field">
+                  <label>Notiz</label>
+                  <textarea name="note" placeholder="Gesprächskontext, Messe, Position…" maxlength="1000">{{.Note}}</textarea>
                 </div>
-              </div>
-              <label>Notiz</label>
-              <textarea name="note" placeholder="Gesprächskontext, Messe, Position…" maxlength="1000">{{.Note}}</textarea>
-              <div class="row" style="margin-top:.75rem">
-                <button type="submit" class="secondary">Speichern</button>
-                <button type="submit" class="btn danger" formmethod="post" formaction="/app/qr/delete"
-                  onclick="return confirm('Diesen QR-Code wirklich löschen? Scans zu diesem Code werden mitgelöscht.');">Löschen</button>
-              </div>
-            </form>
+                <div class="row" style="margin-top:.75rem">
+                  <button type="submit" class="sm">Speichern</button>
+                  <button type="submit" class="btn danger sm" formmethod="post" formaction="/app/qr/delete"
+                    onclick="return confirm('Diesen QR-Code wirklich löschen? Scans zu diesem Code werden mitgelöscht.');">Löschen</button>
+                </div>
+              </form>
+            </details>
           </li>
           {{end}}
         </ul>
@@ -143,7 +191,7 @@
     </p>
     {{end}}
   </div>
-  </div>
+  </main>
   {{template "footer" .}}
 </div>
 </body>

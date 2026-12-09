@@ -217,20 +217,48 @@ func (s *Store) RecordScan(qrID int64, ua, device string) error {
 	return err
 }
 
-func (s *Store) UpsertPageSession(pubID, qrID int64, visitor string, deltaMs int) error {
+func (s *Store) UpsertPageSession(pubID, qrID int64, visitor, eventID string, deltaMs int, ended bool) error {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if eventID != "" {
+		if _, err := tx.Exec(`DELETE FROM dwell_beacons WHERE received_at<?`, time.Now().UTC().Add(-24*time.Hour).Format(time.RFC3339)); err != nil {
+			return err
+		}
+		result, err := tx.Exec(`INSERT OR IGNORE INTO dwell_beacons(publication_id,event_id,received_at) VALUES(?,?,?)`, pubID, eventID, now())
+		if err != nil {
+			return err
+		}
+		n, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return tx.Commit()
+		}
+	}
 	var id int64
 	var active int
-	err := s.DB.QueryRow(
-		`SELECT id, active_ms FROM page_sessions WHERE publication_id=? AND visitor_hash=? AND ended_at IS NULL
-		 ORDER BY started_at DESC LIMIT 1`, pubID, visitor,
+	err = tx.QueryRow(
+		`SELECT id, active_ms FROM page_sessions WHERE publication_id=? AND visitor_hash=? AND ended_at IS NULL AND last_seen_at>=?
+		 ORDER BY started_at DESC LIMIT 1`, pubID, visitor, time.Now().UTC().Add(-30*time.Minute).Format(time.RFC3339),
 	).Scan(&id, &active)
 	if err == sql.ErrNoRows {
-		_, err = s.DB.Exec(
-			`INSERT INTO page_sessions(publication_id, qr_code_id, visitor_hash, active_ms, started_at, last_seen_at)
-			 VALUES(?,?,?,?,?,?)`,
-			pubID, qrID, visitor, deltaMs, now(), now(),
+		var endedAt any
+		if ended {
+			endedAt = now()
+		}
+		_, err = tx.Exec(
+			`INSERT INTO page_sessions(publication_id, qr_code_id, visitor_hash, active_ms, started_at, last_seen_at, ended_at)
+			 VALUES(?,?,?,?,?,?,?)`,
+			pubID, qrID, visitor, deltaMs, now(), now(), endedAt,
 		)
-		return err
+		if err != nil {
+			return err
+		}
+		return tx.Commit()
 	}
 	if err != nil {
 		return err
@@ -239,9 +267,20 @@ func (s *Store) UpsertPageSession(pubID, qrID int64, visitor string, deltaMs int
 	if newActive > 60*60*1000 {
 		newActive = 60 * 60 * 1000
 	}
-	_, err = s.DB.Exec(`UPDATE page_sessions SET active_ms=?, last_seen_at=?, qr_code_id=CASE WHEN ?>0 THEN ? ELSE qr_code_id END WHERE id=?`,
+	if ended {
+		_, err = tx.Exec(`UPDATE page_sessions SET active_ms=?, last_seen_at=?, ended_at=?, qr_code_id=CASE WHEN ?>0 THEN ? ELSE qr_code_id END WHERE id=?`,
+			newActive, now(), now(), qrID, qrID, id)
+		if err != nil {
+			return err
+		}
+		return tx.Commit()
+	}
+	_, err = tx.Exec(`UPDATE page_sessions SET active_ms=?, last_seen_at=?, qr_code_id=CASE WHEN ?>0 THEN ? ELSE qr_code_id END WHERE id=?`,
 		newActive, now(), qrID, qrID, id)
-	return err
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) RecordDocEvent(pubID, qrID int64, docID, title, disposition string) error {
@@ -791,11 +830,116 @@ func (s *Store) UpdateShortCard(c *models.ShortCard) error {
 }
 
 func (s *Store) DeleteShortCard(id, profileID int64) error {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
 	var pdf string
-	_ = s.DB.QueryRow(`SELECT pdf_path FROM short_cards WHERE id=? AND profile_id=?`, id, profileID).Scan(&pdf)
-	_, err := s.DB.Exec(`DELETE FROM short_cards WHERE id=? AND profile_id=?`, id, profileID)
+	if err := tx.QueryRow(`SELECT pdf_path FROM short_cards WHERE id=? AND profile_id=?`, id, profileID).Scan(&pdf); err != nil {
+		return err
+	}
+	rows, err := tx.Query(`SELECT id,svg_path FROM qr_codes WHERE short_card_id=? AND profile_id=?`, id, profileID)
+	if err != nil {
+		return err
+	}
+	type qrRef struct {
+		id  int64
+		svg string
+	}
+	var refs []qrRef
+	for rows.Next() {
+		var item qrRef
+		if err := rows.Scan(&item.id, &item.svg); err != nil {
+			rows.Close()
+			return err
+		}
+		refs = append(refs, item)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	for _, item := range refs {
+		for _, statement := range []string{
+			`UPDATE page_sessions SET qr_code_id=0 WHERE qr_code_id=?`,
+			`UPDATE document_events SET qr_code_id=0 WHERE qr_code_id=?`,
+			`DELETE FROM scan_events WHERE qr_code_id=?`,
+		} {
+			if _, err := tx.Exec(statement, item.id); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := tx.Exec(`DELETE FROM qr_codes WHERE short_card_id=? AND profile_id=?`, id, profileID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM short_cards WHERE id=? AND profile_id=?`, id, profileID); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	for _, item := range refs {
+		if item.svg != "" {
+			_ = os.Remove(s.AbsUpload(item.svg))
+		}
+	}
 	if pdf != "" {
 		_ = os.Remove(s.AbsUpload(pdf))
 	}
-	return err
+	return nil
+}
+
+func (s *Store) CommitShortCardPrint(c *models.ShortCard, qrs []models.QrCode) error {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	result, err := tx.Exec(`UPDATE short_cards SET publication_id=?,content_json=?,status='generated',pdf_path=?,generated_at=? WHERE id=? AND profile_id=?`,
+		c.PublicationID, c.ContentJSON, c.PDFPath, c.GeneratedAt.UTC().Format(time.RFC3339), c.ID, c.ProfileID)
+	if err != nil {
+		return err
+	}
+	if n, err := result.RowsAffected(); err != nil || n != 1 {
+		return sql.ErrNoRows
+	}
+	for _, q := range qrs {
+		if q.ID == 0 {
+			_, err = tx.Exec(`INSERT INTO qr_codes(profile_id,publication_id,short_card_id,token_hash,public_token,copy_code,copy_index,label,status,svg_path,created_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?)`, q.ProfileID, q.PublicationID, q.ShortCardID, q.TokenHash, q.PublicToken, q.CopyCode, q.CopyIndex, q.Label, q.Status, q.SVGPath, now())
+		} else {
+			result, err = tx.Exec(`UPDATE qr_codes SET publication_id=?,svg_path=? WHERE id=? AND profile_id=? AND short_card_id=?`, q.PublicationID, q.SVGPath, q.ID, c.ProfileID, c.ID)
+			if err == nil {
+				if n, e := result.RowsAffected(); e != nil || n != 1 {
+					return sql.ErrNoRows
+				}
+			}
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// PurgeAnalytics removes only analytics rows older than the chosen cutoff.
+func (s *Store) PurgeAnalytics(cutoff time.Time) error {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, stmt := range []string{
+		`DELETE FROM scan_events WHERE occurred_at<?`,
+		`DELETE FROM page_sessions WHERE last_seen_at<?`,
+		`DELETE FROM document_events WHERE occurred_at<?`,
+	} {
+		if _, err := tx.Exec(stmt, cutoff.UTC().Format(time.RFC3339)); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }

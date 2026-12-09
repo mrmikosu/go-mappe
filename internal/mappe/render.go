@@ -19,9 +19,6 @@ func Render(snap models.MappeSnapshot, token, baseURL string) string {
 		log.Printf("mappe.Render: %v", err)
 		return fallbackHTML(err)
 	}
-	if preview && snap.HasPhoto {
-		html = injectPreviewPhoto(html)
-	}
 	return html
 }
 
@@ -37,6 +34,11 @@ func injectPreviewPhoto(html string) string {
 	}
 	end += idx + len(needle)
 	return html[:idx] + `src="/app/media/photo"` + html[end:]
+}
+
+func injectPreviewVideo(html string) string {
+	const needle = `data-preview-video src=""`
+	return strings.ReplaceAll(html, needle, `src="/app/media/video"`)
 }
 
 func fallbackHTML(err error) string {

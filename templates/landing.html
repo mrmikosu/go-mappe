@@ -2,26 +2,49 @@
 <!doctype html>
 <html lang="de">
 <head>
-  <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>Mappenwerk</title>
-  <link rel="stylesheet" href="/static/css/app.css"/>
-  <script src="/static/js/app.js" defer></script>
+  {{template "head" .}}
+  <title>Mappenwerk · Digitale Bewerbungsmappe</title>
 </head>
 <body>
-<div class="wrap login-box">
-  <h1>Mappenwerk<span style="color:var(--accent)">.</span></h1>
-  <p class="lead">Digitale Bewerbungsmappe mit Druckkarten, QR-Codes und Analytics.</p>
-  <p class="row">
-    <a class="btn" href="/login">Anmelden</a>
-    <a class="btn secondary" href="/impressum" data-legal-open="impressum">Impressum</a>
-  </p>
-  <p class="muted" style="margin-top:2rem">
-    Design, App &amp; Website von Michael Wollgramm ·
-    <a href="/datenschutz" data-legal-open="datenschutz">Datenschutz</a>
-  </p>
+<div class="app-shell">
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="/"><span class="brand-mark">M</span>Mappenwerk<span>.</span></a>
+      <div class="header-actions">
+        <button type="button" class="icon-btn" data-theme-toggle aria-label="Farbschema wechseln" aria-pressed="false">Hell</button>
+        <a class="btn sm" href="/login">Anmelden</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap landing-box">
+    <p class="page-eyebrow">Bewerbungs-Portal</p>
+    <h1>Mappenwerk<span style="color:var(--accent)">.</span></h1>
+    <p class="lead">Ihre digitale Bewerbungsmappe mit persönlichen Druckkarten, individuellen QR-Codes und klarer Auswertung.</p>
+
+    <div class="row">
+      <a class="btn" href="/login">Jetzt anmelden</a>
+      <a class="btn secondary" href="/impressum" data-legal-open="impressum">Impressum</a>
+    </div>
+
+    <div class="landing-features">
+      <div class="landing-feature">
+        <strong>7 Mappe-Designs</strong>
+        <span>Von Editorial bis Mono – mit Live-Vorschau, Sektionswahl und geschütztem Token-Link.</span>
+      </div>
+      <div class="landing-feature">
+        <strong>Druckkarten &amp; QR</strong>
+        <span>Visitenkarten, A6 oder A5 als druckfertiges PDF mit individuellem Tracking-QR pro Karte.</span>
+      </div>
+      <div class="landing-feature">
+        <strong>Recruiter-Analytics</strong>
+        <span>Erkennen, welche Karte gescannt wurde, wie lange gelesen wurde und welche PDFs öffnen.</span>
+      </div>
+    </div>
+  </main>
+
+  {{template "footer" .}}
 </div>
-{{template "legal-overlay" .}}
 </body>
 </html>
 {{end}}

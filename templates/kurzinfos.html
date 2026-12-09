@@ -8,38 +8,56 @@
 <body>
 <div class="app-shell">
   {{template "nav" .}}
-  <div class="wrap">
-  {{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
-  <header class="page-header">
-    <p class="page-eyebrow">Druckkarten</p>
-    <h1>Serien mit QR</h1>
-    <p class="page-desc">Vorschau aus dem Profil, dann PDF + individuelle QR-Codes erzeugen.</p>
+  <main class="wrap">
+  {{if .Flash}}<div class="flash"><span>{{.Flash}}</span></div>{{end}}
+  <header class="page-header page-header-row">
+    <div>
+      <p class="page-eyebrow">Druckkarten</p>
+      <h1>Serien mit QR</h1>
+      <p class="page-desc">Vorschau aus dem Profil prüfen, dann druckfertiges PDF + individuelle QR-Codes erzeugen.</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn secondary" href="/app/qr">Zur QR-Verwaltung →</a>
+    </div>
   </header>
+
   {{if not .Pub}}
-  <div class="error">Zuerst die Mappe veröffentlichen, damit QR-Codes auf eine gültige Mappe zeigen. <a href="/app/mappe/veroeffentlichen">Zur Mappe</a></div>
+  <div class="error">Zuerst die Mappe veröffentlichen, damit QR-Codes auf eine gültige Mappe zeigen. <a href="/app/mappe#veroeffentlichung">Zur Mappe →</a></div>
+  {{else if .Stale}}
+  <div class="banner warn"><span><strong>Hinweis:</strong> Ihr Profil ist neuer als die Live-Mappe.</span><a class="btn secondary sm" href="/app/mappe">Mappe aktualisieren →</a></div>
   {{end}}
 
   <div class="publish-layout">
     <div>
       <div class="card">
-        <h2>Neue Serie</h2>
-        <form id="kurz-form" method="post" action="/app/kurzinfos" class="stack">
-          <label>Titel</label><input name="title" value="Druckkarten" required/>
-          <div class="grid grid-2">
-            <div><label>Format</label>
+        <div class="card-head">
+          <div>
+            <h2>{{if .EditCard}}QR-Design · {{.EditCard.Title}}{{else}}Neue Druckkarten-Serie{{end}}</h2>
+            <p class="muted">Jede Karte der Serie erhält einen eigenen Tracking-QR-Code.</p>
+          </div>
+        </div>
+        <form id="kurz-form" data-profile-logo-convert="{{.ConvertProfileLogo}}" data-published="{{if .Pub}}true{{else}}false{{end}}" method="post" action="{{if .EditCard}}/app/kurzinfos/generate{{else}}/app/kurzinfos{{end}}" enctype="multipart/form-data" class="stack">
+          {{if .EditCard}}<input type="hidden" name="id" value="{{.EditCard.ID}}"/>
+          {{else}}
+          <div class="field">
+            <label for="k-title">Serien-Titel</label>
+            <input id="k-title" name="title" value="Druckkarten" required/>
+          </div>
+          <div class="grid grid-3">
+            <div class="field"><label for="print_size">Format</label>
               <select name="print_size" id="print_size">
                 <option value="business">Visitenkarte</option>
                 <option value="a6" selected>A6</option>
                 <option value="a5">A5</option>
               </select>
             </div>
-            <div><label>Layout</label>
+            <div class="field"><label for="print_layout">Layout</label>
               <select name="print_layout" id="print_layout">
                 <option value="a4_sheet" selected>A4-Bogen</option>
                 <option value="single">Einzelseiten</option>
               </select>
             </div>
-            <div><label>Anzahl (1–50)</label><input type="number" name="quantity" value="4" min="1" max="50"/></div>
+            <div class="field"><label for="k-qty">Anzahl (1–50)</label><input id="k-qty" type="number" name="quantity" value="4" min="1" max="50"/></div>
           </div>
 
           <fieldset class="mode-fieldset">
@@ -59,8 +77,27 @@
               <button type="button" class="template-card {{if eq .ID "color_editorial"}}is-selected{{end}}"
                 data-template="{{.ID}}" data-mode="color" role="radio"
                 aria-checked="{{if eq .ID "color_editorial"}}true{{else}}false{{end}}">
-                <strong>{{.Label}}</strong>
-                <span>{{.Hint}}</span>
+                <span class="template-card-head">
+                  <strong>{{.Label}}</strong>
+                  <span class="tpl-swatch" aria-hidden="true">
+                    {{if eq .ID "color_editorial"}}<i style="background:#17202b"></i><i style="background:#d8f36a"></i>
+                    {{else if eq .ID "color_signal"}}<i style="background:#b6ff3b"></i><i style="background:#111116"></i>
+                    {{else if eq .ID "color_stage"}}<i style="background:#1e1815"></i><i style="background:#ff6b35"></i>
+                    {{else if eq .ID "color_nord"}}<i style="background:#1e3a5f"></i><i style="background:#e2e8f0"></i>
+                    {{else if eq .ID "color_studio"}}<i style="background:#ede7dc"></i><i style="background:#c94222"></i>
+                    {{else if eq .ID "color_coral"}}<i style="background:#ff7959"></i><i style="background:#faf7f2"></i>
+                    {{else if eq .ID "color_moss"}}<i style="background:#2d4a3e"></i><i style="background:#a3c9a8"></i>
+                    {{else if eq .ID "color_slate"}}<i style="background:#334155"></i><i style="background:#94a3b8"></i>
+                    {{else if eq .ID "color_sunset"}}<i style="background:#f59e0b"></i><i style="background:#fef3c7"></i>
+                    {{else if eq .ID "color_paper"}}<i style="background:#f3f0e9"></i><i style="background:#b6ff3b"></i>
+                    {{else if eq .ID "color_clean"}}<i style="background:#ffffff"></i><i style="background:#1e3a8a"></i>
+                    {{else if eq .ID "color_executive"}}<i style="background:#111827"></i><i style="background:#d4af37"></i>
+                    {{else if eq .ID "color_factsheet"}}<i style="background:#0f172a"></i><i style="background:#14b8a6"></i>
+                    {{else if eq .ID "color_sidebar"}}<i style="background:#1e293b"></i><i style="background:#fdf8f0"></i>
+                    {{else}}<i style="background:#09090b"></i><i style="background:#22d3ee"></i>{{end}}
+                  </span>
+                </span>
+                <span class="hint">{{.Hint}}</span>
               </button>
               {{end}}
             </div>
@@ -69,147 +106,216 @@
               <button type="button" class="template-card {{if eq .ID "bw_minimal"}}is-selected{{end}}"
                 data-template="{{.ID}}" data-mode="bw" role="radio"
                 aria-checked="{{if eq .ID "bw_minimal"}}true{{else}}false{{end}}">
-                <strong>{{.Label}}</strong>
-                <span>{{.Hint}}</span>
+                <span class="template-card-head">
+                  <strong>{{.Label}}</strong>
+                  <span class="tpl-swatch" aria-hidden="true">
+                    <i style="background:#111111"></i><i style="background:#d4d4d8"></i>
+                  </span>
+                </span>
+                <span class="hint">{{.Hint}}</span>
               </button>
               {{end}}
             </div>
           </fieldset>
 
-          <label><input type="checkbox" name="show_photo" id="show_photo" value="1" checked/> Foto auf Karte</label>
-          <button type="submit" {{if not .Pub}}disabled{{end}}>Serie anlegen</button>
+          <div>
+            <label class="check-label"><input type="checkbox" name="show_photo" id="show_photo" value="1" checked/> Profilfoto auf Karte drucken</label>
+          </div>
+          {{end}}
+          <fieldset id="qr-design" class="stack">
+            <legend>QR-Design</legend>
+            <p class="muted tiny">Nur für diese Druckkarten-Serie. Im Schwarzweißmodus werden die QR-Farben durch Schwarz und Weiß ersetzt.</p>
+            <div class="grid grid-3">
+              <label class="field">Vordergrund<input type="color" name="qr_fg" value="{{.Design.Style.Foreground}}"/></label>
+              <label class="field">Hintergrund<input type="color" name="qr_bg" value="{{.Design.Style.Background}}"/></label>
+              <div class="field">
+                <label class="check-label"><input type="checkbox" name="qr_gradient" value="1" {{if .Design.Style.Gradient}}checked{{end}}/> Verlauf</label>
+                <input type="color" name="qr_gradient_end" aria-label="Endfarbe des Verlaufs" value="{{if .Design.Style.Gradient}}{{.Design.Style.Gradient}}{{else}}#233d60{{end}}"/>
+              </div>
+            </div>
+            <div class="grid grid-3">
+              <label class="field">Module<select name="qr_module">
+                <option value="square" {{if eq $.Design.Style.Module "square"}}selected{{end}}>Eckig</option>
+                <option value="rounded" {{if eq $.Design.Style.Module "rounded"}}selected{{end}}>Abgerundet</option>
+                <option value="dots" {{if eq $.Design.Style.Module "dots"}}selected{{end}}>Punkte</option>
+                <option value="elegant" {{if eq $.Design.Style.Module "elegant"}}selected{{end}}>Elegant</option>
+                <option value="soft" {{if eq $.Design.Style.Module "soft"}}selected{{end}}>Sehr rund</option>
+              </select></label>
+              <label class="field">Augen-Rahmen<select name="qr_frame">
+                <option value="square" {{if eq $.Design.Style.Frame "square"}}selected{{end}}>Eckig</option>
+                <option value="rounded" {{if eq $.Design.Style.Frame "rounded"}}selected{{end}}>Abgerundet</option>
+                <option value="round" {{if eq $.Design.Style.Frame "round"}}selected{{end}}>Rund</option>
+                <option value="elegant" {{if eq $.Design.Style.Frame "elegant"}}selected{{end}}>Elegant</option>
+              </select></label>
+              <label class="field">Augen-Mitte<select name="qr_center">
+                <option value="square" {{if eq $.Design.Style.Center "square"}}selected{{end}}>Eckig</option>
+                <option value="round" {{if eq $.Design.Style.Center "round"}}selected{{end}}>Rund</option>
+                <option value="rounded" {{if eq $.Design.Style.Center "rounded"}}selected{{end}}>Abgerundet</option>
+              </select></label>
+            </div>
+            <div class="grid grid-2">
+              <label class="field">Logo<select name="qr_logo_mode">
+                <option value="none" {{if eq .Design.Logo "none"}}selected{{end}}>Keins</option>
+                <option value="photo" {{if eq .Design.Logo "photo"}}selected{{end}} {{if not .Profile.PhotoPath}}disabled{{end}}>Profilfoto</option>
+                <option value="upload" {{if eq .Design.Logo "upload"}}selected{{end}}>Upload</option>
+              </select></label>
+              <label class="field">Datei wählen<input type="file" name="qr_logo" accept="image/png,image/jpeg,image/gif"/>
+                {{if .Design.LogoPath}}<span class="muted tiny">Ein Logo ist gespeichert.</span>{{end}}
+              </label>
+            </div>
+            <input type="hidden" name="series_design" value="1"/>
+            <button type="button" class="secondary sm" id="reset-qr-design">QR-Design zurücksetzen</button>
+          </fieldset>
+          <div>
+            <button type="submit" {{if not .Pub}}disabled{{end}}>{{if .EditCard}}Design speichern und PDF + QR erzeugen{{else}}Serie anlegen{{end}}</button>
+            {{if .EditCard}}<a href="/app/kurzinfos" class="btn secondary">Abbrechen</a>{{end}}
+          </div>
         </form>
       </div>
 
       <div class="card">
-        <h2>Profilvorschau (Steckbrief)</h2>
-        <p><strong>{{.Profile.FirstName}} {{.Profile.LastName}}</strong></p>
-        <p class="muted">{{.Profile.Headline}}</p>
-        {{if .Profile.MiniBio}}<p>{{.Profile.MiniBio}}</p>{{else}}<p>{{.Profile.ShortBio}}</p>{{end}}
-        <ul>
-          {{range .Facts}}<li>{{.}}</li>{{else}}<li class="muted">Keine Fakten abgeleitet.</li>{{end}}
+        <div class="card-head">
+          <div>
+            <h2>Profilvorschau (Steckbrief)</h2>
+            <p class="muted">Diese Inhalte aus Ihrem Profil werden auf die Karten übernommen.</p>
+          </div>
+          <a class="text-link" href="/app/profil">Bearbeiten →</a>
+        </div>
+        <p style="margin:0 0 .2rem"><strong>{{.Profile.FirstName}} {{.Profile.LastName}}</strong></p>
+        {{if .Profile.Headline}}<p class="muted tiny" style="margin:0 0 .6rem">{{.Profile.Headline}}</p>{{end}}
+        {{if .Profile.MiniBio}}<p style="margin:0 0 .65rem;font-size:.94rem">{{.Profile.MiniBio}}</p>{{else if .Profile.ShortBio}}<p style="margin:0 0 .65rem;font-size:.94rem">{{.Profile.ShortBio}}</p>{{end}}
+        <ul class="fact-list">
+          {{range .Facts}}<li>{{.}}</li>{{else}}<li class="muted">Keine Fakten abgeleitet — im Profil ergänzen.</li>{{end}}
         </ul>
       </div>
 
       <div class="card">
-        <h2>Serien</h2>
-        <table class="table">
-          <tr><th>Titel</th><th>Status</th><th>Anzahl</th><th></th></tr>
-          {{range .Cards}}
-          <tr>
-            <td>{{.Title}}<div class="muted">{{.PrintSize}} · {{.PrintMode}} · {{.TemplateID}}</div></td>
-            <td>{{.Status}}</td>
-            <td>{{.Quantity}}</td>
-            <td class="row">
-              {{if eq .Status "draft"}}
-              <form method="post" action="/app/kurzinfos/generate">
-                <input type="hidden" name="id" value="{{.ID}}"/>
-                <button type="submit">PDF + QR erzeugen</button>
-              </form>
-              {{else}}
-              <a class="btn secondary" href="/app/kurzinfos/{{.ID}}/pdf" target="_blank">PDF</a>
-              <a class="btn secondary" href="/app/qr?serie={{.ID}}">QR</a>
-              {{end}}
-              <form method="post" action="/app/kurzinfos/delete" onsubmit="return confirm('Serie löschen?');">
-                <input type="hidden" name="id" value="{{.ID}}"/>
-                <button type="submit" class="secondary">Löschen</button>
-              </form>
-            </td>
-          </tr>
-          {{else}}
-          <tr><td colspan="4" class="muted">Noch keine Serien.</td></tr>
-          {{end}}
-        </table>
+        <div class="card-head">
+          <div>
+            <h2>Angelegte Serien</h2>
+            <p class="muted">Erst nach „PDF + QR erzeugen“ werden die druckfertigen Dateien erstellt.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr><th>Serie</th><th>Status</th><th>Anzahl</th><th>Aktionen</th></tr>
+            </thead>
+            <tbody>
+            {{range .Cards}}
+            <tr>
+              <td>
+                <strong>{{.Title}}</strong>
+                <div class="muted tiny">
+                  {{if eq .PrintSize "business"}}Visitenkarte{{else if eq .PrintSize "a5"}}A5{{else}}A6{{end}}
+                  · {{if eq .PrintMode "bw"}}SW{{else}}Farbe{{end}}
+                  · {{.TemplateID}}
+                </div>
+              </td>
+              <td>
+                {{if eq .Status "draft"}}<span class="status-pill warn">Entwurf</span>
+                {{else}}<span class="status-pill ok">Fertig</span>{{end}}
+              </td>
+              <td class="tabular">{{.Quantity}}</td>
+              <td>
+                <div class="row">
+                  <a class="btn secondary sm" href="/app/kurzinfos?edit={{.ID}}#qr-design">QR-Design</a>
+                  {{if eq .Status "draft"}}
+                  <form method="post" action="/app/kurzinfos/generate" style="margin:0">
+                    <input type="hidden" name="id" value="{{.ID}}"/>
+                    <button type="submit" class="sm">PDF + QR erzeugen</button>
+                  </form>
+                  {{else}}
+                  <a class="btn secondary sm" href="/app/kurzinfos/{{.ID}}/pdf" target="_blank" rel="noopener">PDF ↗</a>
+                  <a class="btn secondary sm" href="/app/qr?serie={{.ID}}">QR</a>
+                  {{end}}
+                  <form method="post" action="/app/kurzinfos/delete" onsubmit="return confirm('Serie löschen?');" style="margin:0">
+                    <input type="hidden" name="id" value="{{.ID}}"/>
+                    <button type="submit" class="btn danger sm">Löschen</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {{else}}
+            <tr><td colspan="4" class="muted">Noch keine Serien angelegt.</td></tr>
+            {{end}}
+            </tbody>
+          </table>
+        </div>
       </div>
+      <div class="card" id="single-qr-design">
+        <div class="card-head">
+          <div>
+            <h2>Standarddesign für Einzel-QRs</h2>
+            <p class="muted">Farben und optionales Mittel-Logo für neue Einzel-QRs (im SW-Modus bleibt QR schwarzweiß).</p>
+          </div>
+        </div>
+        <form id="qr-style-form" method="post" action="/app/kurzinfos/qr-style" enctype="multipart/form-data" class="stack">
+          <div class="grid grid-2">
+            <div class="field">
+              <label for="qr-fg">QR-Vordergrund</label>
+              <div class="row" style="gap:.5rem;flex-wrap:nowrap">
+                <input id="qr-fg" type="color" name="qr_fg" value="{{.LegacyQRStyle.Foreground}}" style="width:48px;height:36px;padding:2px"/>
+                <span class="mono-badge">{{.LegacyQRStyle.Foreground}}</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="qr-bg">QR-Hintergrund</label>
+              <div class="row" style="gap:.5rem;flex-wrap:nowrap">
+                <input id="qr-bg" type="color" name="qr_bg" value="{{.LegacyQRStyle.Background}}" style="width:48px;height:36px;padding:2px"/>
+                <span class="mono-badge">{{.LegacyQRStyle.Background}}</span>
+              </div>
+            </div>
+          </div>
+          <div class="field">
+            <label for="qr-logo-input">Logo / Monogramm in der QR-Mitte (PNG, JPG oder GIF)</label>
+            <div class="row" style="gap:.75rem;align-items:center">
+              {{if .Profile.QRLogoPath}}
+              <img src="/app/media/qr-logo?v={{.Profile.UpdatedAt.Unix}}" alt="QR-Logo" style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--border);background:var(--surface-2)"/>
+              {{end}}
+              <input id="qr-logo-input" type="file" name="qr_logo" accept="image/png,image/jpeg,image/gif" style="flex:1 1 200px"/>
+            </div>
+            {{if .Profile.QRLogoPath}}
+            <label class="check-label"><input type="checkbox" name="remove_logo" value="1"/> Aktuelles QR-Logo entfernen</label>
+            {{end}}
+          </div>
+          <div class="row">
+            <button type="submit" class="sm">QR-Design speichern</button>
+            <button type="submit" name="reset_colors" value="1" class="secondary sm">Farben zurücksetzen</button>
+          </div>
+        </form>
+      </div>
+
     </div>
 
     <aside class="preview-pane card">
-      <h2>Kartenvorschau</h2>
-      <p class="muted">Aktualisiert sich bei Format-/Vorlagen-Änderung.</p>
-      <object id="card-preview" class="pdf-preview" type="application/pdf" data=""></object>
+      <div class="card-head">
+        <div>
+          <h2>Kartenvorschau</h2>
+          <p class="muted tiny">Aktualisiert sich automatisch bei Format- oder Vorlagen-Wechsel.</p>
+        </div>
+        <a id="pdf-open-btn" class="btn secondary sm" href="#" target="_blank" rel="noopener" hidden>PDF öffnen ↗</a>
+      </div>
+      <div class="preview-frame-wrap" style="min-height:460px">
+        <div id="pdf-preview-loading" class="preview-loading">PDF-Vorschau wird erstellt…</div>
+        <object id="card-preview" class="pdf-preview" type="application/pdf" data="">
+          <p class="muted" style="padding:1.5rem">PDF-Vorschau im Browser nicht verfügbar. Nutzen Sie oben „PDF öffnen ↗“.</p>
+        </object>
+      </div>
+      <div id="print-readiness" class="card" style="margin-top:1rem;background:var(--surface-2,rgba(127,127,127,.06))">
+        <h3 style="margin-top:0">Druckfreigabe</h3>
+        <ul class="check-list" style="margin-bottom:0">
+          <li><span id="check-preview" class="check-mark">•</span><span>PDF-Vorschau erzeugt</span></li>
+          <li><span id="check-contrast" class="check-mark">•</span><span>QR-Kontrast geprüft</span></li>
+          <li><span id="check-target" class="check-mark">•</span><span>Veröffentlichtes QR-Ziel vorhanden</span></li>
+        </ul>
+      </div>
     </aside>
   </div>
-  </div>
+  </main>
   {{template "footer" .}}
 </div>
-<script>
-(function(){
-  var form = document.getElementById('kurz-form');
-  var obj = document.getElementById('card-preview');
-  var modeInput = document.getElementById('print_mode');
-  var tmplInput = document.getElementById('template_id');
-  var gridColor = document.getElementById('template-grid-color');
-  var gridBw = document.getElementById('template-grid-bw');
-  var modeLabel = document.getElementById('template-mode-label');
-  var timer;
-  var lastUrl;
-
-  function activeGrid(){
-    return modeInput.value === 'bw' ? gridBw : gridColor;
-  }
-  function setMode(mode){
-    modeInput.value = mode === 'bw' ? 'bw' : 'color';
-    document.querySelectorAll('.mode-chip').forEach(function(btn){
-      btn.classList.toggle('is-selected', btn.getAttribute('data-mode') === modeInput.value);
-    });
-    var showColor = modeInput.value === 'color';
-    gridColor.hidden = !showColor;
-    gridBw.hidden = showColor;
-    gridColor.classList.toggle('is-hidden', !showColor);
-    gridBw.classList.toggle('is-hidden', showColor);
-    modeLabel.textContent = showColor ? '(Farbe)' : '(SW)';
-    var sel = activeGrid().querySelector('.template-card.is-selected') || activeGrid().querySelector('.template-card');
-    if (sel) selectTemplate(sel.getAttribute('data-template'));
-  }
-  function selectTemplate(id){
-    if (!id) return;
-    tmplInput.value = id;
-    document.querySelectorAll('#kurz-form .template-card').forEach(function(card){
-      var on = card.getAttribute('data-template') === id;
-      card.classList.toggle('is-selected', on);
-      card.setAttribute('aria-checked', on ? 'true' : 'false');
-    });
-  }
-  function refresh(){
-    var body = new URLSearchParams(new FormData(form));
-    body.delete('title');
-    body.delete('quantity');
-    fetch('/app/kurzinfos/preview', {
-      method: 'POST',
-      body: body,
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }
-    })
-      .then(function(r){
-        if (!r.ok) throw new Error('preview ' + r.status);
-        return r.blob();
-      })
-      .then(function(b){
-        if (lastUrl) URL.revokeObjectURL(lastUrl);
-        lastUrl = URL.createObjectURL(b);
-        obj.data = lastUrl;
-      })
-      .catch(function(){ /* keep last preview */ });
-  }
-  function schedule(){ clearTimeout(timer); timer = setTimeout(refresh, 280); }
-
-  document.querySelectorAll('.mode-chip').forEach(function(btn){
-    btn.addEventListener('click', function(){
-      setMode(btn.getAttribute('data-mode'));
-      schedule();
-    });
-  });
-  document.querySelectorAll('#kurz-form .template-card').forEach(function(card){
-    card.addEventListener('click', function(){
-      selectTemplate(card.getAttribute('data-template'));
-      schedule();
-    });
-  });
-  form.addEventListener('change', schedule);
-  setMode('color');
-  refresh();
-})();
-</script>
+<script src="/static/js/kurzinfos.js" defer></script>
 </body>
 </html>
 {{end}}

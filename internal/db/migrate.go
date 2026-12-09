@@ -8,6 +8,13 @@ import (
 )
 
 func (s *Store) migrate() error {
+	var schemaVersion int
+	if err := s.DB.QueryRow("PRAGMA user_version").Scan(&schemaVersion); err != nil {
+		return err
+	}
+	if schemaVersion > 2 {
+		return fmt.Errorf("SQLite-Schemaversion %d ist neuer als diese Anwendung", schemaVersion)
+	}
 	_, err := s.DB.Exec(`
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -145,6 +152,13 @@ CREATE TABLE IF NOT EXISTS page_sessions (
   last_seen_at TEXT NOT NULL,
   ended_at TEXT
 );
+CREATE TABLE IF NOT EXISTS dwell_beacons (
+  publication_id INTEGER NOT NULL REFERENCES publications(id) ON DELETE CASCADE,
+  event_id TEXT NOT NULL,
+  received_at TEXT NOT NULL,
+  PRIMARY KEY(publication_id, event_id)
+);
+CREATE INDEX IF NOT EXISTS idx_dwell_beacons_received ON dwell_beacons(received_at);
 CREATE TABLE IF NOT EXISTS document_events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   publication_id INTEGER NOT NULL REFERENCES publications(id) ON DELETE CASCADE,
@@ -153,6 +167,52 @@ CREATE TABLE IF NOT EXISTS document_events (
   doc_title TEXT NOT NULL,
   disposition TEXT NOT NULL DEFAULT 'inline',
   occurred_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS applications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  company TEXT NOT NULL,
+  position TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'beworben',
+  applied_at TEXT NOT NULL DEFAULT '',
+  follow_up_at TEXT NOT NULL DEFAULT '',
+  source_type TEXT NOT NULL DEFAULT 'portal',
+  source_detail TEXT NOT NULL DEFAULT '',
+  qr_code_id INTEGER NOT NULL DEFAULT 0,
+  job_url TEXT NOT NULL DEFAULT '',
+  cover_letter TEXT NOT NULL DEFAULT '',
+  job_description TEXT NOT NULL DEFAULT '',
+  contact_name TEXT NOT NULL DEFAULT '',
+  contact_email TEXT NOT NULL DEFAULT '',
+  contact_phone TEXT NOT NULL DEFAULT '',
+  contact_address TEXT NOT NULL DEFAULT '',
+  is_amt_required INTEGER NOT NULL DEFAULT 0,
+  amt_status TEXT NOT NULL DEFAULT 'offen',
+  amt_note TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS application_proofs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  application_id INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+  profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  file_path TEXT NOT NULL,
+  mime_type TEXT NOT NULL DEFAULT 'application/octet-stream',
+  size_bytes INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS cover_templates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'vorlage',
+  subject TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_publications_profile ON publications(profile_id);
 CREATE INDEX IF NOT EXISTS idx_qr_profile ON qr_codes(profile_id);
@@ -163,6 +223,9 @@ CREATE INDEX IF NOT EXISTS idx_docevents_pub ON document_events(publication_id);
 CREATE INDEX IF NOT EXISTS idx_scan_events_occurred ON scan_events(occurred_at);
 CREATE INDEX IF NOT EXISTS idx_page_sessions_started ON page_sessions(started_at);
 CREATE INDEX IF NOT EXISTS idx_document_events_occurred ON document_events(occurred_at);
+CREATE INDEX IF NOT EXISTS idx_applications_profile ON applications(profile_id);
+CREATE INDEX IF NOT EXISTS idx_app_proofs_app ON application_proofs(application_id);
+CREATE INDEX IF NOT EXISTS idx_cover_templates_profile ON cover_templates(profile_id);
 `)
 	if err != nil {
 		return err
@@ -196,16 +259,14 @@ CREATE INDEX IF NOT EXISTS idx_document_events_occurred ON document_events(occur
 			return err
 		}
 	}
-	_, _ = s.DB.Exec(
-		`UPDATE profiles SET publish_sections_json = ? WHERE publish_sections_json IS NULL OR publish_sections_json = ''`,
-		models.DefaultSectionsJSON,
-	)
-	var n int
-	_ = s.DB.QueryRow(`SELECT COUNT(*) FROM app_settings WHERE id='default'`).Scan(&n)
-	if n == 0 {
-		_, _ = s.DB.Exec(`INSERT INTO app_settings(id, base_url, updated_at, updated_by_user_id) VALUES('default','',?,0)`, now())
+	if _, err := s.DB.Exec(`UPDATE profiles SET publish_sections_json=? WHERE publish_sections_json IS NULL OR publish_sections_json=''`, models.DefaultSectionsJSON); err != nil {
+		return err
 	}
-	return nil
+	if _, err := s.DB.Exec(`INSERT OR IGNORE INTO app_settings(id,base_url,updated_at,updated_by_user_id) VALUES('default','',?,0)`, now()); err != nil {
+		return err
+	}
+	_, err = s.DB.Exec(`PRAGMA user_version=2`)
+	return err
 }
 
 func (s *Store) ensureColumn(table, col, decl string) error {

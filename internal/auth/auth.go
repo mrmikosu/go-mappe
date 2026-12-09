@@ -59,17 +59,23 @@ func NewToken() (string, error) {
 }
 
 func (m *Manager) SetSession(w http.ResponseWriter, userID int64, sv int) error {
+	return m.SetSessionForRequest(w, nil, userID, sv)
+}
+
+func (m *Manager) SetSessionForRequest(w http.ResponseWriter, r *http.Request, userID int64, sv int) error {
 	exp := time.Now().Add(m.TTL)
 	payload := fmt.Sprintf("%d:%d:%d", userID, sv, exp.Unix())
 	mac := hmac.New(sha256.New, m.Secret)
 	mac.Write([]byte(payload))
 	sig := hex.EncodeToString(mac.Sum(nil))
 	val := base64.RawURLEncoding.EncodeToString([]byte(payload + "." + sig))
+	secure := r != nil && (r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https"))
 	http.SetCookie(w, &http.Cookie{
 		Name:     cookieName,
 		Value:    val,
 		Path:     "/",
 		HttpOnly: true,
+		Secure:   secure,
 		SameSite: http.SameSiteLaxMode,
 		Expires:  exp,
 	})

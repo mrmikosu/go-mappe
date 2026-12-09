@@ -128,6 +128,6 @@ Nach Beendigung der GbR Anfang 2026 gezielt auf Positionen im Event- und Projekt
 		URL: "https://wollgramm.de", SortOrder: 0,
 	})
 
-	fmt.Printf("Seeded full profile for %s / %s (%d careers)\n", Email, Password, len(careers))
+	fmt.Printf("Seeded demo profile for %s (%d careers)\n", Email, len(careers))
 	return nil
 }

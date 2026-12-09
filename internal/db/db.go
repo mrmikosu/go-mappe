@@ -21,11 +21,11 @@ type Store struct {
 }
 
 func Open(dataDir string) (*Store, error) {
-	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return nil, err
 	}
 	upload := filepath.Join(dataDir, "uploads")
-	if err := os.MkdirAll(upload, 0o755); err != nil {
+	if err := os.MkdirAll(upload, 0o700); err != nil {
 		return nil, err
 	}
 	dsn := "file:" + filepath.Join(dataDir, "mappenwerk.db") + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
@@ -79,7 +79,12 @@ func (s *Store) AbsUpload(rel string) string {
 // ——— Users ———
 
 func (s *Store) CreateUser(email, hash, displayName string) (*models.User, error) {
-	res, err := s.DB.Exec(
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(
 		`INSERT INTO users(email, password_hash, display_name, session_version, is_admin, email_verified_at, created_at)
 		 VALUES(?,?,?,0,1,?,?)`,
 		strings.ToLower(email), hash, displayName, now(), now(),
@@ -88,11 +93,14 @@ func (s *Store) CreateUser(email, hash, displayName string) (*models.User, error
 		return nil, err
 	}
 	id, _ := res.LastInsertId()
-	_, err = s.DB.Exec(
+	_, err = tx.Exec(
 		`INSERT INTO profiles(user_id, first_name, last_name, publish_sections_json, updated_at) VALUES(?,?,?,?,?)`,
 		id, displayName, "", models.DefaultSectionsJSON, now(),
 	)
 	if err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(); err != nil {
 		return nil, err
 	}
 	return s.UserByID(id)
@@ -224,6 +232,10 @@ func (s *Store) ProfileByID(id int64) (*models.Profile, error) {
 }
 
 func (s *Store) SaveProfile(p *models.Profile) error {
+	return saveProfile(s.DB, p)
+}
+
+func saveProfile(exec sqlExecutor, p *models.Profile) error {
 	if p.PublishSectionsJSON == "" {
 		p.PublishSectionsJSON = models.DefaultSectionsJSON
 	}
@@ -233,7 +245,7 @@ func (s *Store) SaveProfile(p *models.Profile) error {
 	if p.QRStyleJSON == "" {
 		p.QRStyleJSON = "{}"
 	}
-	_, err := s.DB.Exec(
+	_, err := exec.Exec(
 		`UPDATE profiles SET first_name=?, last_name=?, headline=?, claim_quote=?, short_bio=?, mini_bio=?,
 		 phone=?, city=?, street=?, postal_code=?, country=?, linkedin_url=?, website_url=?,
 		 skills_json=?, photo_path=?, video_path=?, video_mime=?, qr_style_json=?, qr_logo_path=?,
@@ -272,7 +284,11 @@ func (s *Store) ListCareers(profileID int64) ([]models.CareerEntry, error) {
 }
 
 func (s *Store) AddCareer(c *models.CareerEntry) error {
-	res, err := s.DB.Exec(
+	return addCareer(s.DB, c)
+}
+
+func addCareer(exec sqlExecutor, c *models.CareerEntry) error {
+	res, err := exec.Exec(
 		`INSERT INTO career_entries(profile_id, kind, title, org, start_date, end_date, description, featured, is_highest_degree, sort_order)
 		 VALUES(?,?,?,?,?,?,?,?,?,?)`,
 		c.ProfileID, c.Kind, c.Title, c.Org, c.StartDate, c.EndDate, c.Description, boolInt(c.Featured), boolInt(c.IsHighestDegree), c.SortOrder,
@@ -353,7 +369,11 @@ func (s *Store) ListReferences(profileID int64) ([]models.Reference, error) {
 }
 
 func (s *Store) AddReference(r *models.Reference) error {
-	res, err := s.DB.Exec(
+	return addReference(s.DB, r)
+}
+
+func addReference(exec sqlExecutor, r *models.Reference) error {
+	res, err := exec.Exec(
 		`INSERT INTO references_entries(profile_id, name, role, url, logo_path, sort_order) VALUES(?,?,?,?,?,?)`,
 		r.ProfileID, r.Name, r.Role, r.URL, r.LogoPath, r.SortOrder,
 	)
@@ -370,6 +390,20 @@ func (s *Store) UpdateReference(r *models.Reference) error {
 		r.Name, r.Role, r.URL, r.LogoPath, r.SortOrder, r.ID, r.ProfileID,
 	)
 	return err
+}
+
+func (s *Store) ReorderReferences(profileID int64, ids []int64) error {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for i, id := range ids {
+		if _, err := tx.Exec(`UPDATE references_entries SET sort_order=? WHERE id=? AND profile_id=?`, i, id, profileID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *Store) DeleteReference(id, profileID int64) error {
@@ -420,10 +454,14 @@ func (s *Store) ListDocuments(profileID int64) ([]models.Document, error) {
 }
 
 func (s *Store) AddDocument(d *models.Document) error {
+	return addDocument(s.DB, d)
+}
+
+func addDocument(exec sqlExecutor, d *models.Document) error {
 	if d.MimeType == "" {
 		d.MimeType = "application/pdf"
 	}
-	res, err := s.DB.Exec(
+	res, err := exec.Exec(
 		`INSERT INTO documents(profile_id, title, file_path, mime_type, size_bytes, sort_order) VALUES(?,?,?,?,?,?)`,
 		d.ProfileID, d.Title, d.FilePath, d.MimeType, d.SizeBytes, d.SortOrder,
 	)
@@ -535,16 +573,26 @@ func (s *Store) UpsertPublication(profileID int64, token, tokenHash string, snap
 	}, nil
 }
 
+func (s *Store) RetirePublications(profileID int64) error {
+	_, err := s.DB.Exec(`UPDATE publications SET status='retired' WHERE profile_id=? AND status='published'`, profileID)
+	return err
+}
+
 func (s *Store) RotatePublication(profileID int64, token, tokenHash string, snap models.MappeSnapshot, htmlPath string) (*models.Publication, error) {
 	raw, err := json.Marshal(snap)
 	if err != nil {
 		return nil, err
 	}
-	_, err = s.DB.Exec(`UPDATE publications SET status='retired' WHERE profile_id=? AND status='published'`, profileID)
+	tx, err := s.DB.Begin()
 	if err != nil {
 		return nil, err
 	}
-	res, err := s.DB.Exec(
+	defer tx.Rollback()
+	_, err = tx.Exec(`UPDATE publications SET status='retired' WHERE profile_id=? AND status='published'`, profileID)
+	if err != nil {
+		return nil, err
+	}
+	res, err := tx.Exec(
 		`INSERT INTO publications(profile_id, token_hash, public_token, status, snapshot_json, html_path, published_at)
 		 VALUES(?,?,?,'published',?,?,?)`,
 		profileID, tokenHash, token, string(raw), htmlPath, now(),
@@ -554,9 +602,54 @@ func (s *Store) RotatePublication(profileID int64, token, tokenHash string, snap
 	}
 	id, _ := res.LastInsertId()
 	// Re-link active QRs to new publication so printed cards keep working until status paused
-	_, _ = s.DB.Exec(`UPDATE qr_codes SET publication_id=? WHERE profile_id=? AND status='active'`, id, profileID)
+	if _, err = tx.Exec(`UPDATE qr_codes SET publication_id=? WHERE profile_id=? AND status='active'`, id, profileID); err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
 	return &models.Publication{
 		ID: id, ProfileID: profileID, TokenHash: tokenHash, PublicToken: token,
 		Status: "published", SnapshotJSON: string(raw), HTMLPath: htmlPath, PublishedAt: time.Now().UTC(),
 	}, nil
+}
+
+type sqlExecutor interface {
+	Exec(string, ...any) (sql.Result, error)
+}
+
+func (s *Store) RestoreProfile(p *models.Profile, careers []models.CareerEntry, refs []models.Reference, docs []models.Document) error {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, statement := range []string{
+		`DELETE FROM career_entries WHERE profile_id=?`,
+		`DELETE FROM references_entries WHERE profile_id=?`,
+		`DELETE FROM documents WHERE profile_id=?`,
+	} {
+		if _, err := tx.Exec(statement, p.ID); err != nil {
+			return err
+		}
+	}
+	if err := saveProfile(tx, p); err != nil {
+		return err
+	}
+	for _, c := range careers {
+		if err := addCareer(tx, &c); err != nil {
+			return err
+		}
+	}
+	for _, r := range refs {
+		if err := addReference(tx, &r); err != nil {
+			return err
+		}
+	}
+	for _, d := range docs {
+		if err := addDocument(tx, &d); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }

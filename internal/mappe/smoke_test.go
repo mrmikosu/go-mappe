@@ -47,7 +47,26 @@ func TestRenderAllTemplates(t *testing.T) {
 				t.Errorf("%s missing %q", tmpl, needle)
 			}
 		}
+		for _, crtNeedle := range []string{"data-crt-stage", "data-crt-ch", "crt-controls", "crt-standby"} {
+			if !strings.Contains(html, crtNeedle) {
+				t.Errorf("%s missing CRT element %q", tmpl, crtNeedle)
+			}
+		}
 		_ = os.WriteFile("/tmp/mappe-"+tmpl+".html", []byte(html), 0o644)
 		t.Logf("%s: %d bytes", tmpl, len(html))
+	}
+
+	prev := mappe.Render(snap, "preview", "http://127.0.0.1:8080")
+	if !strings.Contains(prev, `src="/app/media/video"`) {
+		t.Errorf("preview did not inject /app/media/video")
+	}
+
+	snap.VideoCRT = false
+	plain, err := mappe.RenderWithOptions(snap, "tok123", "http://127.0.0.1:8080", false)
+	if err != nil {
+		t.Fatalf("plain video render: %v", err)
+	}
+	if strings.Contains(plain, "data-crt-stage") || !strings.Contains(plain, "<video controls") {
+		t.Errorf("expected plain video tag when VideoCRT=false")
 	}
 }

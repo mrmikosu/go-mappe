@@ -8,72 +8,243 @@
 <body>
 <div class="app-shell">
   {{template "nav" .}}
-  <div class="wrap">
-  {{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+  <main class="wrap">
+  {{if .Flash}}<div class="flash"><span>{{.Flash}}</span></div>{{end}}
+
   {{if .NeedsOnboarding}}
   <div class="card">
-    <p class="page-eyebrow">Willkommen</p>
-    <h2>Erste Schritte</h2>
-    <p class="muted">Profil → Mappe veröffentlichen → Druckkarten → QR zuordnen → Analytics.</p>
-    <form method="post" action="/app/settings/onboarding">
-      <input type="hidden" name="action" value="complete"/>
-      <button type="submit">Onboarding abschließen</button>
-    </form>
+    <div class="card-head">
+      <div>
+        <p class="page-eyebrow">Willkommen</p>
+        <h2>In 5 Schritten zur fertigen Bewerbungsmappe</h2>
+      </div>
+      <form method="post" action="/app/settings/onboarding">
+        <input type="hidden" name="action" value="complete"/>
+        <button type="submit" class="secondary sm">Ausblenden</button>
+      </form>
+    </div>
+    <ol class="onboarding-steps">
+      <li class="onboarding-step"><span class="onboarding-step-num">1</span><strong>Profil</strong><span>Daten, Foto &amp; Werdegang pflegen</span></li>
+      <li class="onboarding-step"><span class="onboarding-step-num">2</span><strong>Mappe</strong><span>Design wählen &amp; veröffentlichen</span></li>
+      <li class="onboarding-step"><span class="onboarding-step-num">3</span><strong>Druckkarten</strong><span>PDF-Serie mit QR erzeugen</span></li>
+      <li class="onboarding-step"><span class="onboarding-step-num">4</span><strong>QR zuordnen</strong><span>Empfänger &amp; Notizen pflegen</span></li>
+      <li class="onboarding-step"><span class="onboarding-step-num">5</span><strong>Analytics</strong><span>Scans &amp; Lesezeit auswerten</span></li>
+    </ol>
+    <div class="row">
+      <a class="btn sm" href="/app/profil">Mit Profil starten →</a>
+      <form method="post" action="/app/settings/onboarding">
+        <input type="hidden" name="action" value="complete"/>
+        <button type="submit" class="secondary sm">Onboarding abschließen</button>
+      </form>
+    </div>
   </div>
   {{end}}
 
-  <header class="page-header">
-    <p class="page-eyebrow">Übersicht</p>
-    <h1>Hallo, {{.Profile.FirstName}}</h1>
-    <p class="page-desc">Ihr zentraler Einstieg für Bewerbungsmappe, Druckkarten und Auswertungen.</p>
+  <header class="page-header page-header-row">
+    <div>
+      <p class="page-eyebrow">Übersicht</p>
+      <h1>Hallo, {{.Profile.FirstName}}</h1>
+      <p class="page-desc">Ihr zentraler Einstieg für Bewerbungsmappe, Druckkarten und Auswertungen.</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn secondary" href="/app/profil">Profil bearbeiten</a>
+      <a class="btn" href="/app/mappe#veroeffentlichung">{{if .PublicURL}}Mappe anpassen{{else}}Mappe veröffentlichen{{end}}</a>
+    </div>
   </header>
 
   {{if .Stale}}
-  <div class="banner warn">Profil wurde nach der letzten Veröffentlichung geändert. Mappe aktualisieren, damit die Live-URL den aktuellen Stand zeigt.</div>
+  <div class="banner warn">
+    <span><strong>Aktualisierung empfohlen:</strong> Ihr Profil wurde nach der letzten Veröffentlichung geändert.</span>
+    <a class="btn sm" href="/app/mappe#veroeffentlichung">Jetzt aktualisieren</a>
+  </div>
   {{end}}
 
   <div class="card">
-    <h2>Live-Link</h2>
+    <div class="card-head">
+      <div>
+        <div class="row">
+          <h2 style="margin:0">Live-Link</h2>
+          {{if .PublicURL}}
+            {{if .Stale}}<span class="status-pill warn">Veraltet</span>{{else}}<span class="status-pill ok">Live</span>{{end}}
+          {{else}}
+            <span class="status-pill">Entwurf</span>
+          {{end}}
+        </div>
+        {{if .PublicURL}}
+        <p class="muted" style="margin-top:.25rem">Zuletzt veröffentlicht: {{.Pub.PublishedAt.Format "02.01.2006 · 15:04"}} Uhr</p>
+        {{else}}
+        <p class="muted" style="margin-top:.25rem">Veröffentlichen Sie Ihre Mappe, um einen teilbaren Link und QR-Codes zu aktivieren.</p>
+        {{end}}
+      </div>
+    </div>
+
     {{if .PublicURL}}
       <div class="live-box">{{.PublicURL}}</div>
-      <p class="row" style="margin-top:.75rem">
-        <button type="button" class="secondary" data-copy="{{.PublicURL}}">Kopieren</button>
-        <a class="btn secondary" href="{{.PublicURL}}" target="_blank" rel="noopener">Öffnen</a>
-        <a class="btn" href="/app/mappe/veroeffentlichen">Einstellungen</a>
-        <a class="btn secondary" href="/app/kurzinfos">Druckkarten</a>
-      </p>
-      <p class="muted">Veröffentlicht: {{.Pub.PublishedAt.Format "02.01.2006 15:04"}}</p>
+      <div class="row" style="margin-top:.85rem">
+        <button type="button" class="secondary" data-copy="{{.PublicURL}}">Link kopieren</button>
+        <a class="btn secondary" href="{{.PublicURL}}" target="_blank" rel="noopener">Im Browser öffnen ↗</a>
+        <a class="btn" href="/app/mappe#veroeffentlichung">Design &amp; Sektionen</a>
+        <a class="btn secondary" href="/app/kurzinfos">Druckkarten erstellen</a>
+      </div>
     {{else}}
-      <p class="muted">Noch kein öffentlicher Link.</p>
-      <p><a class="btn" href="/app/mappe/veroeffentlichen">Jetzt veröffentlichen</a></p>
+      <p style="margin-bottom:0"><a class="btn" href="/app/mappe#veroeffentlichung">Jetzt veröffentlichen →</a></p>
     {{end}}
   </div>
 
-  <div class="kpi-grid" style="margin:1rem 0">
-    <div class="card kpi"><p class="label-meta">QR-Scans</p><p class="stat">{{.Scans}}</p></div>
-    <div class="card kpi"><p class="label-meta">Mappe-Besuche</p><p class="stat">{{.Sessions}}</p></div>
-    <div class="card kpi"><p class="label-meta">PDF-Aufrufe</p><p class="stat">{{.DocClicks}}</p></div>
-    <div class="card kpi"><p class="label-meta">Karten verteilt</p><p class="stat">{{.AssignedQR}}/{{.QRCount}}</p></div>
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="row">
+          <h2 style="margin:0">Mappe-Qualität</h2>
+          {{if eq (len .QualityIssues) 0}}
+          <span class="status-pill ok">Bereit</span>
+          {{else}}
+          <span class="status-pill warn">{{len .QualityIssues}} Hinweise</span>
+          {{end}}
+        </div>
+        <p class="muted">Konkrete Hinweise für einen überzeugenden öffentlichen Auftritt.</p>
+      </div>
+      <span class="stat" style="font-size:1.6rem">{{.QualityScore}}/7</span>
+    </div>
+    {{if .QualityIssues}}
+    <ul class="check-list">
+      {{range .QualityIssues}}
+      <li>
+        <div style="min-width:0;flex:1">
+          <strong>{{.Label}}</strong>
+          <div class="muted tiny">{{.Detail}}</div>
+        </div>
+        <a class="btn secondary sm" href="{{.Href}}">{{.CTA}}</a>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="muted" style="margin:0">Die wichtigsten Inhalte für Profil und öffentliche Mappe sind vorhanden.</p>
+    {{end}}
+  </div>
+
+  <div class="kpi-grid">
+    <a class="kpi-link" href="/app/bewerbungen">
+      <div class="card kpi"><p class="label-meta">Bewerbungen</p><p class="stat">{{.AppCount}}</p></div>
+    </a>
+    <a class="kpi-link" href="/app/analytics">
+      <div class="card kpi"><p class="label-meta">QR-Scans</p><p class="stat">{{.Scans}}</p></div>
+    </a>
+    <a class="kpi-link" href="/app/analytics">
+      <div class="card kpi"><p class="label-meta">Mappe-Besuche</p><p class="stat">{{.Sessions}}</p></div>
+    </a>
+    <a class="kpi-link" href="/app/qr">
+      <div class="card kpi"><p class="label-meta">Karten verteilt</p><p class="stat">{{.AssignedQR}}/{{.QRCount}}</p></div>
+    </a>
   </div>
 
   <div class="card">
-    <h2>Checkliste · {{.DoneSteps}}/4</h2>
+    <div class="card-head">
+      <div>
+        <div class="row">
+          <h2 style="margin:0">Bewerbungen &amp; Nachhak-Termine</h2>
+          {{if gt .DueCount 0}}<span class="status-pill warn">{{.DueCount}} fällig</span>{{end}}
+        </div>
+        <p class="muted">Wann Sie bei offenen Bewerbungen nachhaken sollten – alles direkt griffbereit.</p>
+      </div>
+      <div class="row">
+        <a class="btn secondary sm" href="/app/bewerbungen/kalender">Kalender öffnen</a>
+        <a class="btn sm" href="/app/bewerbungen">Bewerbungen verwalten →</a>
+      </div>
+    </div>
+    {{if or .DueFollowUps .UpcomingFollowUps .NeedsFollowUp}}
+    <ul class="check-list">
+      {{range .DueFollowUps}}
+      <li>
+        <div style="min-width:0;flex:1">
+          <div class="analytics-title-row">
+            <span class="status-pill warn">Fällig: {{.FollowUpAt}}</span>
+            <span class="status-pill">{{index $.StatusLabels .Status}}</span>
+          </div>
+          <strong style="display:block;margin-top:.3rem">{{.Position}} · {{.Company}}</strong>
+          {{if or .ContactName .ContactEmail .ContactPhone}}
+          <div class="muted tiny">
+            {{if .ContactName}}{{.ContactName}}{{end}}
+            {{if .ContactEmail}} · <a href="mailto:{{.ContactEmail}}">{{.ContactEmail}}</a>{{end}}
+            {{if .ContactPhone}} · {{.ContactPhone}}{{end}}
+          </div>
+          {{end}}
+        </div>
+        <div class="row">
+          <form method="post" action="/app/bewerbungen/update" style="margin:0">
+            <input type="hidden" name="id" value="{{.ID}}"/><input type="hidden" name="action" value="set_followup"/>
+            <input type="hidden" name="followup_mode" value="plus7"/><input type="hidden" name="redirect" value="/app"/>
+            <button type="submit" class="btn secondary sm">+7 Tage</button>
+          </form>
+          <a class="btn secondary sm" href="/app/bewerbungen?edit={{.ID}}">Öffnen</a>
+        </div>
+      </li>
+      {{end}}
+      {{range .UpcomingFollowUps}}
+      <li>
+        <div style="min-width:0;flex:1">
+          <div class="analytics-title-row">
+            <span class="status-pill">Frist: {{.FollowUpAt}}</span>
+            <span class="status-pill">{{index $.StatusLabels .Status}}</span>
+          </div>
+          <strong style="display:block;margin-top:.3rem">{{.Position}} · {{.Company}}</strong>
+          {{if or .ContactName .ContactEmail .ContactPhone}}
+          <div class="muted tiny">
+            {{if .ContactName}}{{.ContactName}}{{end}}
+            {{if .ContactEmail}} · <a href="mailto:{{.ContactEmail}}">{{.ContactEmail}}</a>{{end}}
+            {{if .ContactPhone}} · {{.ContactPhone}}{{end}}
+          </div>
+          {{end}}
+        </div>
+        <a class="btn secondary sm" href="/app/bewerbungen?edit={{.ID}}">Öffnen</a>
+      </li>
+      {{end}}
+      {{range .NeedsFollowUp}}
+      <li>
+        <div style="min-width:0;flex:1">
+          <div class="analytics-title-row">
+            <span class="status-pill">Nächste Aktion fehlt</span>
+            <span class="status-pill">{{index $.StatusLabels .Status}}</span>
+          </div>
+          <strong style="display:block;margin-top:.3rem">{{.Position}} · {{.Company}}</strong>
+          <div class="muted tiny">Legen Sie einen Termin zum Nachfassen fest.</div>
+        </div>
+        <a class="btn secondary sm" href="/app/bewerbungen?edit={{.ID}}">Termin setzen</a>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="muted" style="margin:0">Aktuell stehen in den nächsten 14 Tagen keine Nachhak-Termine an. <a href="/app/bewerbungen/kalender">Im Kalender planen →</a></p>
+    {{end}}
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>Start-Checkliste</h2>
+        <p class="muted">{{.DoneSteps}} von 4 Schritten erledigt</p>
+      </div>
+      <span class="status-pill {{if eq .DoneSteps 4}}ok{{end}}">{{.DoneSteps}}/4</span>
+    </div>
+    <div class="progress" aria-label="Fortschritt {{.DoneSteps}} von 4">
+      <span style="width:calc({{.DoneSteps}} * 25%)"></span>
+    </div>
     <ul class="check-list">
       {{range .Steps}}
-      <li>
-        <div class="row" style="flex:1">
-          <span class="check-mark {{if .Done}}on{{end}}">{{if .Done}}✓{{else}}•{{end}}</span>
+      <li class="{{if .Done}}is-done{{end}}">
+        <div class="row" style="flex:1;flex-wrap:nowrap;align-items:flex-start">
+          <span class="check-mark {{if .Done}}on{{end}}" style="margin-top:.15rem">{{if .Done}}✓{{else}}•{{end}}</span>
           <div>
             <strong>{{.Label}}</strong>
-            <div class="muted">{{.Detail}}</div>
+            <div class="muted tiny">{{.Detail}}</div>
           </div>
         </div>
-        <a class="btn secondary" href="{{.Href}}">{{.CTA}}</a>
+        <a class="btn secondary sm" href="{{.Href}}">{{.CTA}}</a>
       </li>
       {{end}}
     </ul>
   </div>
-  </div>
+  </main>
   {{template "footer" .}}
 </div>
 </body>

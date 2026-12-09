@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mrmikosu/bewerber-portal/go-mappe/internal/auth"
@@ -12,12 +13,15 @@ import (
 )
 
 type Server struct {
-	Store     *db.Store
-	Auth      *auth.Manager
-	Pepper    string
-	BaseURL   string
-	Templates *template.Template
-	Static    fs.FS
+	TrustLocalProxy bool
+	seriesMu        sync.Mutex
+	publishMu       sync.Mutex
+	Store           *db.Store
+	Auth            *auth.Manager
+	Pepper          string
+	BaseURL         string
+	Templates       *template.Template
+	Static          fs.FS
 }
 
 func New(store *db.Store, authMgr *auth.Manager, pepper, baseURL string, tmplFS, staticFS fs.FS) (*Server, error) {
@@ -75,6 +79,8 @@ func (s *Server) Handler() http.Handler {
 		_, _ = w.Write([]byte("ok"))
 	})
 
+	mux.HandleFunc("GET /ready", s.handleReady)
+
 	mux.HandleFunc("GET /{$}", s.handleHome)
 	mux.HandleFunc("GET /login", s.handleLoginGet)
 	mux.HandleFunc("POST /login", s.handleLoginPost)
@@ -92,6 +98,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /app/media/photo", s.requireAuth(s.handleMediaPhoto))
 	mux.HandleFunc("GET /app/media/video", s.requireAuth(s.handleMediaVideo))
 	mux.HandleFunc("GET /app/media/ref/{id}", s.requireAuth(s.handleMediaRef))
+	mux.HandleFunc("GET /app/media/doc/{id}", s.requireAuth(s.handleMediaDoc))
+	mux.HandleFunc("GET /app/media/qr-logo", s.requireAuth(s.handleMediaQRLogo))
 	mux.HandleFunc("POST /app/career", s.requireAuth(s.handleCareerAdd))
 	mux.HandleFunc("POST /app/career/update", s.requireAuth(s.handleCareerUpdate))
 	mux.HandleFunc("POST /app/career/delete", s.requireAuth(s.handleCareerDelete))
@@ -111,6 +119,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /app/mappe/preview", s.requireAuth(s.handleMappePreview))
 	mux.HandleFunc("POST /app/mappe/publish", s.requireAuth(s.handlePublish))
 	mux.HandleFunc("POST /app/mappe/rotate", s.requireAuth(s.handleRotate))
+	mux.HandleFunc("POST /app/mappe/unpublish", s.requireAuth(s.handleUnpublish))
 
 	mux.HandleFunc("GET /app/kurzinfos", s.requireAuth(s.handleKurzinfosGet))
 	mux.HandleFunc("POST /app/kurzinfos", s.requireAuth(s.handleKurzinfoCreate))
@@ -118,12 +127,28 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /app/kurzinfos/delete", s.requireAuth(s.handleKurzinfoDelete))
 	mux.HandleFunc("GET /app/kurzinfos/{id}/pdf", s.requireAuth(s.handleKurzinfoPDF))
 	mux.HandleFunc("POST /app/kurzinfos/preview", s.requireAuth(s.handleKurzinfoPreview))
+	mux.HandleFunc("POST /app/kurzinfos/qr-style", s.requireAuth(s.handleQRStyleSave))
 
 	mux.HandleFunc("GET /app/qr", s.requireAuth(s.handleQRGet))
 	mux.HandleFunc("POST /app/qr", s.requireAuth(s.handleQRCreate))
 	mux.HandleFunc("POST /app/qr/update", s.requireAuth(s.handleQRUpdate))
 	mux.HandleFunc("POST /app/qr/delete", s.requireAuth(s.handleQRDelete))
 	mux.HandleFunc("GET /app/qr/{id}/svg", s.requireAuth(s.handleQRSVG))
+
+	mux.HandleFunc("GET /app/bewerbungen", s.requireAuth(s.handleApplicationsGet))
+	mux.HandleFunc("POST /app/bewerbungen", s.requireAuth(s.handleApplicationCreate))
+	mux.HandleFunc("POST /app/bewerbungen/update", s.requireAuth(s.handleApplicationUpdate))
+	mux.HandleFunc("POST /app/bewerbungen/delete", s.requireAuth(s.handleApplicationDelete))
+	mux.HandleFunc("POST /app/bewerbungen/proof", s.requireAuth(s.handleApplicationProofUpload))
+	mux.HandleFunc("POST /app/bewerbungen/proof/delete", s.requireAuth(s.handleApplicationProofDelete))
+	mux.HandleFunc("GET /app/bewerbungen/proof/{id}", s.requireAuth(s.handleApplicationProofView))
+	mux.HandleFunc("GET /app/bewerbungen/export.csv", s.requireAuth(s.handleApplicationsCSV))
+	mux.HandleFunc("GET /app/bewerbungen/vorlagen", s.requireAuth(s.handleApplicationTemplatesGet))
+	mux.HandleFunc("POST /app/bewerbungen/vorlagen", s.requireAuth(s.handleApplicationTemplateCreate))
+	mux.HandleFunc("POST /app/bewerbungen/vorlagen/update", s.requireAuth(s.handleApplicationTemplateUpdate))
+	mux.HandleFunc("POST /app/bewerbungen/vorlagen/delete", s.requireAuth(s.handleApplicationTemplateDelete))
+	mux.HandleFunc("GET /app/bewerbungen/kalender", s.requireAuth(s.handleApplicationCalendarGet))
+	mux.HandleFunc("GET /app/bewerbungen/medien", s.requireAuth(s.handleApplicationMediaGet))
 
 	mux.HandleFunc("GET /app/analytics", s.requireAuth(s.handleAnalytics))
 	mux.HandleFunc("GET /app/analytics/export.csv", s.requireAuth(s.handleAnalyticsCSV))
@@ -147,7 +172,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /q/{token}", s.handleQRRedirect)
 	mux.HandleFunc("POST /api/dwell", s.handleDwell)
 
-	return mux
+	return s.requestPolicy(mux)
 }
 
 type ctxKey int
@@ -167,6 +192,17 @@ func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
+		if r.Method == http.MethodPost && strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+			if err := r.ParseMultipartForm(2 << 20); err != nil {
+				if r.MultipartForm != nil {
+					_ = r.MultipartForm.RemoveAll()
+				}
+				http.Error(w, "Upload zu groß oder ungültig.", http.StatusRequestEntityTooLarge)
+				return
+			}
+			defer r.MultipartForm.RemoveAll()
+		}
+
 		r = r.WithContext(withUser(r.Context(), u))
 		next(w, r)
 	}

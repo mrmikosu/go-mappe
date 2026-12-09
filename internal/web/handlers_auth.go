@@ -1,6 +1,7 @@
 package web
 
 import (
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -9,7 +10,14 @@ import (
 	"github.com/mrmikosu/bewerber-portal/go-mappe/internal/auth"
 )
 
-var loginAttempts sync.Map // ip -> []time.Time
+type requestLimiter struct {
+	sync.Mutex
+	entries map[string][]time.Time
+	pruneAt time.Time
+}
+
+var loginAttempts = requestLimiter{entries: make(map[string][]time.Time)}
+var dwellAttempts = requestLimiter{entries: make(map[string][]time.Time)}
 
 func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	if sess, _ := s.Auth.SessionFromRequest(r); sess != nil {
@@ -23,8 +31,22 @@ func (s *Server) handleLoginGet(w http.ResponseWriter, r *http.Request) {
 	s.render(w, "login.html", map[string]any{"Error": "", "Flash": s.takeFlash(w, r)})
 }
 
+func clientIP(r *http.Request) string {
+	if host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr)); err == nil && host != "" {
+		return host
+	}
+	return strings.TrimSpace(r.RemoteAddr)
+}
+
+func (s *Server) requestIP(r *http.Request) string {
+	if real := net.ParseIP(r.Header.Get("X-Real-IP")); s.trustedProxy(r) && real != nil {
+		return real.String()
+	}
+	return clientIP(r)
+}
+
 func (s *Server) handleLoginPost(w http.ResponseWriter, r *http.Request) {
-	ip := r.RemoteAddr
+	ip := s.requestIP(r)
 	if !allowLogin(ip) {
 		s.render(w, "login.html", map[string]any{"Error": "Zu viele Versuche. Bitte kurz warten.", "Email": ""})
 		return
@@ -37,26 +59,33 @@ func (s *Server) handleLoginPost(w http.ResponseWriter, r *http.Request) {
 		s.render(w, "login.html", map[string]any{"Error": "E-Mail oder Passwort ungültig.", "Email": email})
 		return
 	}
-	_ = s.Auth.SetSession(w, u.ID, u.SessionVersion)
+	_ = s.Auth.SetSessionForRequest(w, r, u.ID, u.SessionVersion)
 	http.Redirect(w, r, "/app", http.StatusSeeOther)
 }
 
 func allowLogin(ip string) bool {
+	return loginAttempts.allow(ip, 20, 15*time.Minute)
+}
+func (lim *requestLimiter) allow(ip string, capacity int, window time.Duration) bool {
 	now := time.Now()
-	v, _ := loginAttempts.LoadOrStore(ip, []time.Time{})
-	times := v.([]time.Time)
-	var recent []time.Time
-	for _, t := range times {
-		if now.Sub(t) < 15*time.Minute {
-			recent = append(recent, t)
+	lim.Lock()
+	defer lim.Unlock()
+	if now.After(lim.pruneAt) {
+		for k, attempts := range lim.entries {
+			if now.Sub(attempts[len(attempts)-1]) >= window {
+				delete(lim.entries, k)
+			}
 		}
+		lim.pruneAt = now.Add(time.Minute)
 	}
-	if len(recent) >= 20 {
-		loginAttempts.Store(ip, recent)
+	attempts := lim.entries[ip]
+	for len(attempts) > 0 && now.Sub(attempts[0]) >= window {
+		attempts = attempts[1:]
+	}
+	if len(attempts) >= capacity {
 		return false
 	}
-	recent = append(recent, now)
-	loginAttempts.Store(ip, recent)
+	lim.entries[ip] = append(attempts, now)
 	return true
 }
 

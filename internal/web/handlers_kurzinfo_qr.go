@@ -1,13 +1,18 @@
 package web
 
 import (
+	"encoding/csv"
+	"encoding/json"
 	"fmt"
+	"image/color"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/mrmikosu/bewerber-portal/go-mappe/internal/auth"
 	"github.com/mrmikosu/bewerber-portal/go-mappe/internal/db"
@@ -16,18 +21,117 @@ import (
 	"github.com/mrmikosu/bewerber-portal/go-mappe/internal/qrstyle"
 )
 
+func (s *Server) qrStyleAndLogo(p *models.Profile) (qrstyle.Style, string) {
+	st := qrstyle.Parse(p.QRStyleJSON)
+	logo := ""
+	if p.QRLogoPath != "" {
+		logo = s.Store.AbsUpload(p.QRLogoPath)
+	}
+	return st, logo
+}
+
 func (s *Server) handleKurzinfosGet(w http.ResponseWriter, r *http.Request) {
 	u := s.currentUser(r)
 	p, _ := s.Store.ProfileByUserID(u.ID)
 	pub, _ := s.Store.ActivePublication(p.ID)
 	cards, _ := s.Store.ListShortCards(p.ID)
+	editID, _ := strconv.ParseInt(r.URL.Query().Get("edit"), 10, 64)
+	edit, _ := s.Store.ShortCardByID(editID, p.ID)
+	design := s.loadSeriesDesign(p, edit)
 	careers, _ := s.Store.ListCareers(p.ID)
 	facts := pdf.BuildFacts(p, careers, parseSkills(p.SkillsJSON))
+	stale := pub != nil && p.UpdatedAt.After(pub.PublishedAt)
 	s.page(w, r, "kurzinfos.html", map[string]any{
-		"User": u, "Profile": p, "Pub": pub, "Cards": cards, "Facts": facts,
+		"User": u, "Profile": p, "Pub": pub, "Stale": stale, "Cards": cards, "Facts": facts,
+		"Design": design, "EditCard": edit, "ConvertProfileLogo": profileLogoNeedsPNG(p), "LegacyQRStyle": qrstyle.Parse(p.QRStyleJSON),
 		"ColorTemplates": pdf.TemplatesForMode("color"),
 		"BWTemplates":    pdf.TemplatesForMode("bw"),
 	})
+}
+
+func (s *Server) handleQRStyleSave(w http.ResponseWriter, r *http.Request) {
+	u := s.currentUser(r)
+	p, _ := s.Store.ProfileByUserID(u.ID)
+	if err := r.ParseMultipartForm(4 << 20); err != nil {
+		_ = r.ParseForm()
+	}
+	st := qrstyle.Parse(p.QRStyleJSON)
+	if r.FormValue("reset_colors") == "1" {
+		st = qrstyle.Parse("")
+	} else {
+		if fg := strings.TrimSpace(r.FormValue("qr_fg")); fg != "" {
+			_, st.Foreground = qrstyle.ParseHexColor(fg, color.RGBA{0, 0, 0, 255})
+		}
+		if bg := strings.TrimSpace(r.FormValue("qr_bg")); bg != "" {
+			_, st.Background = qrstyle.ParseHexColor(bg, color.RGBA{255, 255, 255, 255})
+		}
+	}
+	if b, err := json.Marshal(st); err == nil {
+		p.QRStyleJSON = string(b)
+	}
+	if r.FormValue("remove_logo") == "1" && p.QRLogoPath != "" {
+		_ = os.Remove(s.Store.AbsUpload(p.QRLogoPath))
+		p.QRLogoPath = ""
+	}
+	if file, _, err := r.FormFile("qr_logo"); err == nil {
+		defer file.Close()
+		head, sniffErr := sniffFileHead(file)
+		if sniffErr != nil {
+			s.flashRedirect(w, r, "/app/kurzinfos", "QR-Logo konnte nicht gelesen werden.")
+			return
+		}
+		ct := http.DetectContentType(head)
+		ext := ""
+		switch ct {
+		case "image/png":
+			ext = ".png"
+		case "image/jpeg":
+			ext = ".jpg"
+		case "image/gif":
+			ext = ".gif"
+		default:
+			s.flashRedirect(w, r, "/app/kurzinfos", "QR-Logo muss PNG, JPG oder GIF sein.")
+			return
+		}
+		abs := filepath.Join(s.Store.UploadDir, fmt.Sprintf("p%d", p.ID), "qr-logo"+ext)
+		if _, werr := writeMultipartFile(file, abs); werr != nil {
+			http.Error(w, werr.Error(), 500)
+			return
+		}
+		rel, _ := s.Store.RelPath(abs)
+		if p.QRLogoPath != "" && p.QRLogoPath != rel {
+			_ = os.Remove(s.Store.AbsUpload(p.QRLogoPath))
+		}
+		p.QRLogoPath = rel
+	}
+	_ = s.Store.SaveProfile(p)
+	s.flashRedirect(w, r, "/app/kurzinfos", "QR-Design gespeichert (gilt für neue Einzel-QRs).")
+}
+
+func (s *Server) handleMediaQRLogo(w http.ResponseWriter, r *http.Request) {
+	u := s.currentUser(r)
+	p, _ := s.Store.ProfileByUserID(u.ID)
+	if p == nil || p.QRLogoPath == "" {
+		http.NotFound(w, r)
+		return
+	}
+	http.ServeFile(w, r, s.Store.AbsUpload(p.QRLogoPath))
+}
+
+func resolveCardDegree(careers []models.CareerEntry) string {
+	degree := ""
+	for _, c := range careers {
+		if c.IsHighestDegree || (degree == "" && c.Kind == "education") {
+			degree = strings.TrimSpace(c.Title)
+			if c.IsHighestDegree {
+				break
+			}
+		}
+	}
+	if degree == "" || strings.Contains(strings.ToLower(degree), "betriebswirt") {
+		return "Dipl.Betriebswirt (FH)"
+	}
+	return degree
 }
 
 func (s *Server) handleKurzinfoPreview(w http.ResponseWriter, r *http.Request) {
@@ -47,27 +151,38 @@ func (s *Server) handleKurzinfoPreview(w http.ResponseWriter, r *http.Request) {
 	careers, _ := s.Store.ListCareers(p.ID)
 	skills := parseSkills(p.SkillsJSON)
 	facts := pdf.BuildFacts(p, careers, skills)
-	degree := ""
-	for _, c := range careers {
-		if c.IsHighestDegree || (degree == "" && c.Kind == "education") {
-			degree = c.Title
-			if c.IsHighestDegree {
-				break
-			}
-		}
-	}
+	degree := resolveCardDegree(careers)
 	mini := p.MiniBio
 	if mini == "" {
 		mini = p.ShortBio
 	}
-	tmpDir, err := os.MkdirTemp("", "mw-preview-*")
+	tmpDir, err := os.MkdirTemp(s.Store.UploadDir, ".mw-preview-*")
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
 	defer os.RemoveAll(tmpDir)
 	qrPNG := filepath.Join(tmpDir, "qr.png")
-	_ = qrstyle.WritePNG(qrPNG, s.publicBase()+"/q/preview", 256)
+	id, _ := strconv.ParseInt(r.FormValue("id"), 10, 64)
+	card, _ := s.Store.ShortCardByID(id, p.ID)
+	if card != nil {
+		size, layout, showPhoto = card.PrintSize, card.PrintLayout, card.ShowPhoto
+		mode, templateID = pdf.ResolveTemplate(card.PrintMode, card.TemplateID)
+	}
+	design, err := s.readSeriesDesign(r, p, s.loadSeriesDesign(p, card), tmpDir, true)
+	if err != nil {
+		http.Error(w, err.Error(), 400)
+		return
+	}
+	st, logoAbs := design.render(p, mode == "bw", s.Store.AbsUpload)
+	if r.FormValue("series_design") == "1" && !st.PrintableContrast() {
+		http.Error(w, "QR-Farben haben zu wenig Kontrast.", 422)
+		return
+	}
+	if err := qrstyle.WritePNGStyled(qrPNG, s.publicBase()+"/q/preview", 256, st, logoAbs); err != nil {
+		http.Error(w, "QR-Vorschau konnte nicht erzeugt werden.", 422)
+		return
+	}
 	photo := ""
 	if showPhoto && p.PhotoPath != "" {
 		photo = s.Store.AbsUpload(p.PhotoPath)
@@ -125,7 +240,34 @@ func (s *Server) handleKurzinfoCreate(w http.ResponseWriter, r *http.Request) {
 	if c.PrintLayout == "" {
 		c.PrintLayout = "a4_sheet"
 	}
-	_ = s.Store.CreateShortCard(c)
+	dir, err := os.MkdirTemp(s.Store.UploadDir, ".series-design-")
+	if err != nil {
+		http.Error(w, "Speicher nicht verfügbar.", 500)
+		return
+	}
+	keep := false
+	defer func() {
+		if !keep {
+			_ = os.RemoveAll(dir)
+		}
+	}()
+	design, err := s.readSeriesDesign(r, p, s.loadSeriesDesign(p, nil), dir, false)
+	if err != nil {
+		s.flashRedirect(w, r, "/app/kurzinfos", err.Error())
+		return
+	}
+	style, _ := design.render(p, mode == "bw", s.Store.AbsUpload)
+	if !style.PrintableContrast() {
+		s.flashRedirect(w, r, "/app/kurzinfos", "QR-Farben haben zu wenig Kontrast. Bitte einen helleren Hintergrund oder dunklere Module wählen.")
+		return
+	}
+	raw, _ := json.Marshal(design)
+	c.ContentJSON = string(raw)
+	if err := s.Store.CreateShortCard(c); err != nil {
+		http.Error(w, "Serie konnte nicht gespeichert werden.", 500)
+		return
+	}
+	keep = design.LogoPath != ""
 	s.flashRedirect(w, r, "/app/kurzinfos", "Serie angelegt.")
 }
 
@@ -134,8 +276,20 @@ func (s *Server) handleKurzinfoDelete(w http.ResponseWriter, r *http.Request) {
 	p, _ := s.Store.ProfileByUserID(u.ID)
 	_ = r.ParseForm()
 	id, _ := strconv.ParseInt(r.FormValue("id"), 10, 64)
-	_ = s.Store.DeleteShortCard(id, p.ID)
-	s.flashRedirect(w, r, "/app/kurzinfos", "Serie gelöscht.")
+	s.seriesMu.Lock()
+	defer s.seriesMu.Unlock()
+	card, err := s.Store.ShortCardByID(id, p.ID)
+	if err != nil || card == nil {
+		http.NotFound(w, r)
+		return
+	}
+	if err := s.Store.DeleteShortCard(id, p.ID); err != nil {
+		http.Error(w, "Serie konnte nicht gelöscht werden.", 500)
+		return
+	}
+	s.removeSeriesPrint(card.PDFPath, "")
+	s.removeSeriesLogo(s.loadSeriesDesign(p, card).LogoPath)
+	s.flashRedirect(w, r, "/app/kurzinfos", "Serie und zugehörige QR-Codes gelöscht.")
 }
 
 func (s *Server) handleKurzinfoGenerate(w http.ResponseWriter, r *http.Request) {
@@ -146,7 +300,9 @@ func (s *Server) handleKurzinfoGenerate(w http.ResponseWriter, r *http.Request) 
 		s.flashRedirect(w, r, "/app/kurzinfos", "Zuerst Mappe veröffentlichen.")
 		return
 	}
-	_ = r.ParseForm()
+	s.seriesMu.Lock()
+	defer s.seriesMu.Unlock()
+	parseRequestForm(r)
 	id, _ := strconv.ParseInt(r.FormValue("id"), 10, 64)
 	card, err := s.Store.ShortCardByID(id, p.ID)
 	if err != nil || card == nil {
@@ -169,34 +325,87 @@ func (s *Server) handleKurzinfoGenerate(w http.ResponseWriter, r *http.Request) 
 	if mini == "" {
 		mini = p.ShortBio
 	}
-	dir := filepath.Join(s.Store.UploadDir, fmt.Sprintf("p%d", p.ID), "kurzinfos", fmt.Sprintf("%d", card.ID))
-	_ = os.MkdirAll(dir, 0o755)
-
-	var inputs []pdf.CardInput
-	for i := 0; i < card.Quantity; i++ {
-		token, err := auth.NewToken()
-		if err != nil {
-			http.Error(w, err.Error(), 500)
+	logoStage, err := os.MkdirTemp(s.Store.UploadDir, ".series-design-")
+	if err != nil {
+		http.Error(w, "Speicher nicht verfügbar.", 500)
+		return
+	}
+	keepLogo := false
+	defer func() {
+		if !keepLogo {
+			_ = os.RemoveAll(logoStage)
+		}
+	}()
+	dir, err := os.MkdirTemp(s.Store.UploadDir, ".series-print-")
+	if err != nil {
+		http.Error(w, "Speicher nicht verfügbar.", 500)
+		return
+	}
+	keep := false
+	defer func() {
+		if !keep {
+			_ = os.RemoveAll(dir)
+		}
+	}()
+	previous := s.loadSeriesDesign(p, card)
+	design, err := s.readSeriesDesign(r, p, previous, logoStage, false)
+	if err != nil {
+		s.flashRedirect(w, r, fmt.Sprintf("/app/kurzinfos?edit=%d", card.ID), err.Error())
+		return
+	}
+	if design.Logo == "upload" && design.LogoPath != "" && design.LogoPath == p.QRLogoPath {
+		if err := copyFile(s.Store.AbsUpload(design.LogoPath), filepath.Join(logoStage, "logo"+filepath.Ext(design.LogoPath))); err != nil {
+			http.Error(w, "Bisheriges Logo konnte nicht kopiert werden.", 422)
 			return
 		}
-		hash := auth.HashToken(s.Pepper, token)
-		label := fmt.Sprintf("%s · Exemplar %d", card.Title, i+1)
-		copyCode := fmt.Sprintf("%s-%02d", strings.ToUpper(token[:6]), i+1)
+		design.LogoPath, _ = s.Store.RelPath(filepath.Join(logoStage, "logo"+filepath.Ext(design.LogoPath)))
+	}
+	qrSt, logoAbs := design.render(p, card.PrintMode == "bw", s.Store.AbsUpload)
+	if r.FormValue("series_design") == "1" && !qrSt.PrintableContrast() {
+		s.flashRedirect(w, r, fmt.Sprintf("/app/kurzinfos?edit=%d#qr-design", card.ID), "QR-Farben haben zu wenig Kontrast.")
+		return
+	}
+	qrs, err := s.Store.ListQRs(p.ID)
+	if err != nil {
+		http.Error(w, "QR-Daten konnten nicht geladen werden.", 500)
+		return
+	}
+	byIndex := make(map[int]models.QrCode)
+	for _, q := range qrs {
+		if q.ShortCardID == card.ID {
+			byIndex[q.CopyIndex] = q
+		}
+	}
+	var generated []models.QrCode
+	var inputs []pdf.CardInput
+	for i := 0; i < card.Quantity; i++ {
+		q := byIndex[i+1]
+		if q.PublicToken == "" {
+			token, err := auth.NewToken()
+			if err != nil {
+				http.Error(w, "QR-Code konnte nicht erzeugt werden.", 500)
+				return
+			}
+			q = models.QrCode{ProfileID: p.ID, ShortCardID: card.ID, PublicToken: token,
+				TokenHash: auth.HashToken(s.Pepper, token), CopyIndex: i + 1,
+				CopyCode: fmt.Sprintf("%s-%02d", strings.ToUpper(token[:6]), i+1),
+				Label:    fmt.Sprintf("%s · Exemplar %d", card.Title, i+1), Status: "active"}
+		}
+		q.PublicationID = pub.ID
+		token, label := q.PublicToken, q.Label
 		pngPath := filepath.Join(dir, fmt.Sprintf("qr-%d.png", i+1))
 		svgPath := filepath.Join(dir, fmt.Sprintf("qr-%d.svg", i+1))
 		url := s.publicBase() + "/q/" + token
-		_ = qrstyle.WritePNG(pngPath, url, 512)
-		_ = qrstyle.WriteSVG(svgPath, url)
-		svgRel, _ := s.Store.RelPath(svgPath)
-		q := &models.QrCode{
-			ProfileID: p.ID, PublicationID: pub.ID, ShortCardID: card.ID,
-			TokenHash: hash, PublicToken: token, CopyCode: copyCode, CopyIndex: i + 1,
-			Label: label, Status: "active", SVGPath: svgRel,
-		}
-		if err := s.Store.CreateQR(q); err != nil {
-			http.Error(w, err.Error(), 500)
+		if err := qrstyle.WritePNGStyled(pngPath, url, 512, qrSt, logoAbs); err != nil {
+			http.Error(w, "QR-PNG konnte nicht erzeugt werden.", 422)
 			return
 		}
+		if err := qrstyle.WriteSVGStyled(svgPath, url, qrSt, logoAbs); err != nil {
+			http.Error(w, "QR-SVG konnte nicht erzeugt werden.", 422)
+			return
+		}
+		q.SVGPath, _ = s.Store.RelPath(svgPath)
+		generated = append(generated, q)
 		photo := ""
 		if card.ShowPhoto && p.PhotoPath != "" {
 			photo = s.Store.AbsUpload(p.PhotoPath)
@@ -218,11 +427,22 @@ func (s *Server) handleKurzinfoGenerate(w http.ResponseWriter, r *http.Request) 
 	}
 	rel, _ := s.Store.RelPath(pdfAbs)
 	now := time.Now().UTC()
+	oldPDF := card.PDFPath
 	card.PDFPath = rel
-	card.Status = "generated"
 	card.GeneratedAt = &now
 	card.PublicationID = pub.ID
-	_ = s.Store.UpdateShortCard(card)
+	raw, _ := json.Marshal(design)
+	card.ContentJSON = string(raw)
+	if err := s.Store.CommitShortCardPrint(card, generated); err != nil {
+		http.Error(w, "Druckserie konnte nicht gespeichert werden.", 500)
+		return
+	}
+	keep = true
+	keepLogo = filepath.Base(logoStage) == filepath.Dir(design.LogoPath)
+	s.removeSeriesPrint(oldPDF, design.LogoPath)
+	if previous.LogoPath != design.LogoPath {
+		s.removeSeriesLogo(previous.LogoPath)
+	}
 	s.flashRedirect(w, r, "/app/kurzinfos", fmt.Sprintf("%d Druckkarten erzeugt.", card.Quantity))
 }
 
@@ -273,9 +493,20 @@ func (s *Server) handleQRGet(w http.ResponseWriter, r *http.Request) {
 	p, _ := s.Store.ProfileByUserID(u.ID)
 	pub, _ := s.Store.ActivePublication(p.ID)
 	qrs, _ := s.Store.ListQRs(p.ID)
+	apps, _ := s.Store.ListApplications(p.ID)
+	appByQR := map[int64]models.Application{}
+	for _, a := range apps {
+		if a.QRCodeID > 0 {
+			if _, exists := appByQR[a.QRCodeID]; !exists {
+				appByQR[a.QRCodeID] = a
+			}
+		}
+	}
+	stale := pub != nil && p.UpdatedAt.After(pub.PublishedAt)
 	serie := strings.TrimSpace(r.URL.Query().Get("serie"))
 	s.page(w, r, "qr.html", map[string]any{
-		"User": u, "Profile": p, "Pub": pub, "QRs": qrs,
+		"User": u, "Profile": p, "Pub": pub, "Stale": stale, "QRs": qrs,
+		"AppByQR": appByQR, "QRStyle": qrstyle.Parse(p.QRStyleJSON),
 		"Groups": groupQRs(qrs), "SerieFilter": serie, "QRCount": len(qrs),
 	})
 }
@@ -302,7 +533,8 @@ func (s *Server) handleQRCreate(w http.ResponseWriter, r *http.Request) {
 	dir := filepath.Join(s.Store.UploadDir, fmt.Sprintf("p%d", p.ID), "qr")
 	_ = os.MkdirAll(dir, 0o755)
 	svgAbs := filepath.Join(dir, token[:8]+".svg")
-	_ = qrstyle.WriteSVG(svgAbs, s.publicBase()+"/q/"+token)
+	qrSt, logoAbs := s.qrStyleAndLogo(p)
+	_ = qrstyle.WriteSVGStyled(svgAbs, s.publicBase()+"/q/"+token, qrSt, logoAbs)
 	svgRel, _ := s.Store.RelPath(svgAbs)
 	q := &models.QrCode{
 		ProfileID: p.ID, PublicationID: pub.ID, TokenHash: hash, PublicToken: token,
@@ -413,7 +645,6 @@ func (s *Server) handleQRRedirect(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Dieser QR-Code ist pausiert.", 410)
 		return
 	}
-	_ = s.Store.RecordScan(qr.ID, r.UserAgent(), deviceType(r.UserAgent()))
 	pub, _ := s.Store.PublicationByID(qr.PublicationID)
 	if pub == nil || pub.Status != "published" {
 		// fallback: active publication for profile
@@ -422,6 +653,11 @@ func (s *Server) handleQRRedirect(w http.ResponseWriter, r *http.Request) {
 	if pub == nil || pub.PublicToken == "" {
 		http.Error(w, "Mappe fehlt", 404)
 		return
+	}
+	if r.Method == http.MethodGet {
+		if err := s.Store.RecordScan(qr.ID, r.UserAgent(), deviceType(r.UserAgent())); err != nil {
+			log.Printf("QR analytics: %v", err)
+		}
 	}
 	http.Redirect(w, r, "/m/"+pub.PublicToken+"?qr="+token, http.StatusFound)
 }
@@ -589,6 +825,18 @@ func (s *Server) handleAnalytics(w http.ResponseWriter, r *http.Request) {
 			Label: d.label, Count: d.n, Pct: int(float64(d.n)/float64(total)*100 + 0.5),
 		})
 	}
+	type funnelStats struct {
+		Scans, Sessions, Documents int
+		ScanToSessionPct           int
+		SessionToDocumentPct       int
+	}
+	funnel := funnelStats{Scans: bundle.TotalScans, Sessions: bundle.SessionCount, Documents: bundle.DocClicks}
+	if funnel.Scans > 0 {
+		funnel.ScanToSessionPct = funnel.Sessions * 100 / funnel.Scans
+	}
+	if funnel.Sessions > 0 {
+		funnel.SessionToDocumentPct = funnel.Documents * 100 / funnel.Sessions
+	}
 
 	qs := analyticsQuerySuffix(bundle.Range, bundle.QRFilterID)
 	s.page(w, r, "analytics.html", map[string]any{
@@ -596,7 +844,7 @@ func (s *Server) handleAnalytics(w http.ResponseWriter, r *http.Request) {
 		"AvgDwell":    fmtDuration(bundle.AvgDwellMs),
 		"MedianDwell": fmtDuration(bundle.MedianDwellMs),
 		"QRRows":      rows, "Devices": devices, "DocClicks": bundle.DocClicks,
-		"Daily": daily, "Feed": feed, "FilterQRs": filterOpts,
+		"Daily": daily, "Feed": feed, "FilterQRs": filterOpts, "Funnel": funnel,
 		"Range": bundle.Range, "QRFilter": bundle.QRFilterID,
 		"QuerySuffix":    qs,
 		"ExportQR":       "/app/analytics/export.csv?" + qs,
@@ -610,11 +858,9 @@ func (s *Server) handleAnalyticsCSV(w http.ResponseWriter, r *http.Request) {
 	p, _ := s.Store.ProfileByUserID(u.ID)
 	rangeRaw, qrID := parseAnalyticsFilters(r)
 	bundle, _ := s.Store.AnalyticsBundleFiltered(p.ID, rangeRaw, qrID)
-	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="analytics-qr.csv"`)
-	_, _ = w.Write([]byte("\xEF\xBB\xBF"))
-	_, _ = w.Write([]byte("copy_code;recipient_name;label;status;scans;sessions;doc_clicks;engagement;avg_dwell_ms;last_scan_at\n"))
+	rows := [][]string{{"copy_code", "recipient_name", "label", "status", "scans", "sessions", "doc_clicks", "engagement", "avg_dwell_ms", "last_scan_at"}}
 	if bundle == nil {
+		writeAnalyticsCSV(w, "analytics-qr.csv", rows)
 		return
 	}
 	for _, q := range bundle.QRs {
@@ -622,11 +868,13 @@ func (s *Server) handleAnalyticsCSV(w http.ResponseWriter, r *http.Request) {
 		if q.LastScanAt != nil {
 			last = q.LastScanAt.UTC().Format(time.RFC3339)
 		}
-		line := fmt.Sprintf("%q;%q;%q;%q;%d;%d;%d;%d;%d;%q\n",
+		rows = append(rows, []string{
 			q.CopyCode, q.RecipientName, q.Label, q.Status,
-			q.ScanCount, q.SessionCount, q.DocClicks, q.EngagementScore, q.AvgDwellMs, last)
-		_, _ = w.Write([]byte(line))
+			strconv.Itoa(q.ScanCount), strconv.Itoa(q.SessionCount), strconv.Itoa(q.DocClicks),
+			strconv.Itoa(q.EngagementScore), strconv.Itoa(q.AvgDwellMs), last,
+		})
 	}
+	writeAnalyticsCSV(w, "analytics-qr.csv", rows)
 }
 
 func (s *Server) handleAnalyticsSessionsCSV(w http.ResponseWriter, r *http.Request) {
@@ -659,11 +907,39 @@ func writeAnalyticsCSV(w http.ResponseWriter, filename string, rows [][]string) 
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
 	_, _ = w.Write([]byte("\xEF\xBB\xBF"))
+	writer := csv.NewWriter(w)
+	writer.Comma = ';'
 	for _, row := range rows {
-		parts := make([]string, len(row))
+		clean := make([]string, len(row))
 		for i, cell := range row {
-			parts[i] = strconv.Quote(cell)
+			trimmed := strings.TrimLeftFunc(cell, unicode.IsSpace)
+			if strings.HasPrefix(cell, "\t") || strings.HasPrefix(cell, "\r") || strings.HasPrefix(cell, "\n") ||
+				(trimmed != "" && strings.ContainsRune("=+-@", rune(trimmed[0]))) {
+				cell = "'" + cell
+			}
+			clean[i] = cell
 		}
-		_, _ = w.Write([]byte(strings.Join(parts, ";") + "\n"))
+		if err := writer.Write(clean); err != nil {
+			log.Printf("CSV: %v", err)
+			return
+		}
+	}
+	writer.Flush()
+	if err := writer.Error(); err != nil {
+		log.Printf("CSV: %v", err)
+	}
+}
+
+func (s *Server) removeSeriesPrint(pdfPath, retainedLogo string) {
+	dir := filepath.Dir(pdfPath)
+	if strings.HasPrefix(dir, ".series-print-") && filepath.Base(dir) == dir && filepath.Dir(retainedLogo) != dir {
+		_ = os.RemoveAll(s.Store.AbsUpload(dir))
+	}
+}
+
+func (s *Server) removeSeriesLogo(path string) {
+	dir := filepath.Dir(path)
+	if filepath.Base(dir) == dir && strings.HasPrefix(dir, ".series-design-") {
+		_ = os.RemoveAll(s.Store.AbsUpload(dir))
 	}
 }

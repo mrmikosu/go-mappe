@@ -8,23 +8,23 @@
 <body>
 <div class="app-shell">
   {{template "nav" .}}
-  <div class="wrap">
+  <main class="wrap">
   <header class="page-header page-header-row">
     <div>
       <p class="page-eyebrow">Analytics</p>
       <h1>Scans, Besuche &amp; Unterlagen</h1>
-      <p class="page-desc">Sehen Sie auf einen Blick, welche Druckkarte gescannt wurde, wie lange Recruiter gelesen haben und welche PDFs geöffnet wurden.</p>
+      <p class="page-desc">Welche Druckkarte gescannt wurde, wie lange Recruiter gelesen haben und welche PDFs geöffnet wurden.</p>
     </div>
     <div class="page-actions analytics-exports">
       <details class="export-menu">
-        <summary class="btn secondary">CSV exportieren</summary>
+        <summary class="btn secondary sm">CSV exportieren ▾</summary>
         <div class="export-menu-panel">
           <a href="{{.ExportQR}}">QR-Übersicht</a>
           <a href="{{.ExportSessions}}">Besuche / Sessions</a>
           <a href="{{.ExportEvents}}">Scans &amp; PDF-Events</a>
         </div>
       </details>
-      <a class="text-link" href="/app/qr">Zur QR-Verwaltung →</a>
+      <a class="btn secondary sm" href="/app/qr">QR-Verwaltung →</a>
     </div>
   </header>
 
@@ -44,7 +44,7 @@
         <option value="{{.ID}}"{{if eq $.QRFilter .ID}} selected{{end}}>{{.Label}}</option>
         {{end}}
       </select>
-      <noscript><button type="submit" class="btn secondary">Filtern</button></noscript>
+      <noscript><button type="submit" class="btn secondary sm">Filtern</button></noscript>
     </div>
   </form>
 
@@ -75,11 +75,25 @@
     </div>
   </div>
 
-  <div class="card" style="margin-top:1.25rem">
+  <div class="card" style="margin-top:1.15rem">
+    <div class="card-head">
+      <div>
+        <h2>Wirkungs-Funnel</h2>
+        <p class="muted">Vom QR-Scan bis zur geöffneten Unterlage im gewählten Zeitraum.</p>
+      </div>
+    </div>
+    <div class="kpi-grid-3">
+      <div class="kpi"><p class="label-meta">QR-Scans</p><p class="stat">{{.Funnel.Scans}}</p><p class="muted tiny">Ausgangspunkt</p></div>
+      <div class="kpi"><p class="label-meta">Besuche</p><p class="stat">{{.Funnel.Sessions}}</p><p class="muted tiny">{{.Funnel.ScanToSessionPct}}% der Scans</p></div>
+      <div class="kpi"><p class="label-meta">PDF-Interaktionen</p><p class="stat">{{.Funnel.Documents}}</p><p class="muted tiny">{{.Funnel.SessionToDocumentPct}}% der Besuche</p></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:1.15rem">
     <div class="card-head">
       <div>
         <h2>Tagesverlauf</h2>
-        <p class="muted">Scans, Besuche und PDF-Aufrufe pro Tag im gewählten Zeitraum (Höhe relativ zum Maximum).</p>
+        <p class="muted">Scans, Besuche und PDF-Aufrufe pro Tag im gewählten Zeitraum.</p>
       </div>
       <div class="trend-legend" aria-hidden="true">
         <span><i class="swatch scan"></i> Scans</span>
@@ -101,16 +115,19 @@
       {{end}}
     </div>
     {{else}}
-    <p class="muted">Noch keine Tagesdaten im Zeitraum.</p>
+    <p class="muted">Noch keine Tagesdaten im gewählten Zeitraum.</p>
     {{end}}
   </div>
 
-  <div class="card" style="margin-top:1.25rem">
+  <div class="card" style="margin-top:1.15rem">
     <div class="card-head">
       <div>
         <h2>Nach Druckkarten-QR &amp; Empfänger</h2>
-        <p class="muted">Engagement = Scans×1 + Besuche×2 + PDF-Klicks×3. Empfänger unter QR-Verwaltung pflegen.</p>
+        <p class="muted">Der Aktivitätsindex dient nur zum Vergleichen der QR-Codes innerhalb dieses Zeitraums.</p>
       </div>
+      {{if gt .QRFilter 0}}
+      <a class="btn secondary sm" href="/app/analytics?range={{.Range}}">Filter zurücksetzen</a>
+      {{end}}
     </div>
     {{if .QRRows}}
     <ul class="analytics-list">
@@ -138,7 +155,7 @@
     {{end}}
   </div>
 
-  <div class="card" style="margin-top:1.25rem">
+  <div class="card" style="margin-top:1.15rem">
     <div class="card-head">
       <div>
         <h2>Aktivität</h2>
@@ -165,8 +182,12 @@
 
   <div class="grid grid-2 analytics-split">
     <div class="card">
-      <h2>Geöffnete PDF-Unterlagen</h2>
-      <p class="muted">Inline-Vorschauen und direkte Downloads auf Ihrer öffentlichen Mappe.</p>
+      <div class="card-head">
+        <div>
+          <h2>Geöffnete PDF-Unterlagen</h2>
+          <p class="muted">Inline-Vorschauen und direkte Downloads auf Ihrer öffentlichen Mappe.</p>
+        </div>
+      </div>
       {{if .Bundle.DocStats}}
       <ul class="analytics-list compact">
         {{range .Bundle.DocStats}}
@@ -182,8 +203,12 @@
     </div>
 
     <div class="card">
-      <h2>Gerätetypen bei QR-Scans</h2>
-      <p class="muted">Erkannt aus dem Browser beim Öffnen des QR-Links.</p>
+      <div class="card-head">
+        <div>
+          <h2>Gerätetypen bei QR-Scans</h2>
+          <p class="muted">Erkannt aus dem Browser beim Öffnen des QR-Links.</p>
+        </div>
+      </div>
       {{if .Devices}}
       <ul class="device-list">
         {{range .Devices}}
@@ -201,7 +226,7 @@
       {{end}}
     </div>
   </div>
-  </div>
+  </main>
   {{template "footer" .}}
 </div>
 </body>
