@@ -453,6 +453,29 @@ func (s *Server) handleApplicationsCSV(w http.ResponseWriter, r *http.Request) {
 	writeAnalyticsCSV(w, "bewerbungen-amt-nachweis.csv", rows)
 }
 
+func (s *Server) handleApplicationsAllCSV(w http.ResponseWriter, r *http.Request) {
+	u := s.currentUser(r)
+	p, _ := s.Store.ProfileByUserID(u.ID)
+	apps, err := s.Store.ListApplications(p.ID)
+	if err != nil {
+		http.Error(w, "Bewerbungen konnten nicht exportiert werden.", http.StatusInternalServerError)
+		return
+	}
+	rows := [][]string{{"datum", "firma", "position", "status", "quelle", "fundort", "qr_code", "stellen_url", "ansprechpartner", "kontakt_email", "kontakt_telefon", "nachfassen_am", "amt_relevant", "amt_status", "notizen", "belege"}}
+	for _, a := range apps {
+		qrText := a.QRCopyCode
+		if qrText == "" {
+			qrText = a.QRCodeLabel
+		}
+		amtReq := "nein"
+		if a.IsAmtRequired {
+			amtReq = "ja"
+		}
+		rows = append(rows, []string{a.AppliedAt, a.Company, a.Position, appStatusLabels[a.Status], appSourceLabels[a.SourceType], a.SourceDetail, qrText, a.JobURL, a.ContactName, a.ContactEmail, a.ContactPhone, a.FollowUpAt, amtReq, appAmtLabels[a.AmtStatus], a.Notes, strconv.Itoa(len(a.Proofs))})
+	}
+	writeAnalyticsCSV(w, "bewerbungen.csv", rows)
+}
+
 type profileSnippet struct {
 	Key   string
 	Label string

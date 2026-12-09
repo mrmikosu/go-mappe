@@ -144,6 +144,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /app/bewerbungen/proof/delete", s.requireAuth(s.handleApplicationProofDelete))
 	mux.HandleFunc("GET /app/bewerbungen/proof/{id}", s.requireAuth(s.handleApplicationProofView))
 	mux.HandleFunc("GET /app/bewerbungen/export.csv", s.requireAuth(s.handleApplicationsCSV))
+	mux.HandleFunc("GET /app/bewerbungen/export-all.csv", s.requireAuth(s.handleApplicationsAllCSV))
 	mux.HandleFunc("GET /app/bewerbungen/vorlagen", s.requireAuth(s.handleApplicationTemplatesGet))
 	mux.HandleFunc("POST /app/bewerbungen/vorlagen", s.requireAuth(s.handleApplicationTemplateCreate))
 	mux.HandleFunc("POST /app/bewerbungen/vorlagen/update", s.requireAuth(s.handleApplicationTemplateUpdate))
