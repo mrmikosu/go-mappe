@@ -20,17 +20,22 @@ func (s *Server) requestPolicy(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:")
+		objectSource := "'none'"
+		if path == "/app/kurzinfos" && r.Method == http.MethodGet {
+			// The print editor embeds only its locally generated PDF blob.
+			objectSource = "blob:"
+		}
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; object-src "+objectSource)
+		if !s.trustedProxy(r) {
+			r.Header.Del("X-Forwarded-Proto")
+			r.Header.Del("X-Real-IP")
+		}
 		if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
 			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 		}
 		if strings.HasPrefix(path, "/m/") || strings.HasPrefix(path, "/q/") {
 			w.Header().Set("Cache-Control", "private, no-store")
 			w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive")
-		}
-		if !s.trustedProxy(r) {
-			r.Header.Del("X-Forwarded-Proto")
-			r.Header.Del("X-Real-IP")
 		}
 		if r.Method == http.MethodPost {
 			if !s.acceptOrigin(r) {

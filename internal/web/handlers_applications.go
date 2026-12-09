@@ -300,10 +300,10 @@ func (s *Server) handleJobImportPost(w http.ResponseWriter, r *http.Request) {
 	}
 	job := ParseJobText(r.FormValue("text"), r.FormValue("url"))
 	if job.Company == "" || job.Position == "" {
-		s.render(w, "job_import.html", map[string]any{"User": u, "Profile": p, "Error": "Arbeitgeber oder Position konnten nicht erkannt werden. Bitte ergänzen Sie die Felder.", "Job": job})
+		s.page(w, r, "job_import.html", map[string]any{"User": u, "Profile": p, "Error": "Arbeitgeber oder Position konnten nicht erkannt werden. Bitte ergänzen Sie die Felder.", "Job": job})
 		return
 	}
-	s.render(w, "job_import.html", map[string]any{"User": u, "Profile": p, "Job": job})
+	s.page(w, r, "job_import.html", map[string]any{"User": u, "Profile": p, "Job": job})
 }
 
 func isFollowUpDue(a models.Application, today string) bool {

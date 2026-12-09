@@ -3,6 +3,7 @@
   var frame = document.getElementById('preview-frame');
   var wrap = document.getElementById('preview-wrap');
   var loading = document.getElementById('preview-loading');
+  var error = document.getElementById('preview-error');
   var badge = document.getElementById('unsaved-badge');
   var desktop = document.getElementById('prev-desktop');
   var mobile = document.getElementById('prev-mobile');
@@ -35,6 +36,7 @@
     if (previewBusy) { previewQueued = true; return; }
     previewBusy = true;
     loading.hidden = false;
+    error.hidden = true;
     // Use urlencoded body — Go's multipart FormData parsing was ignoring fields here.
     var body = new URLSearchParams(new FormData(form));
     fetch('/app/mappe/preview', {
@@ -44,15 +46,16 @@
       headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }
     })
       .then(function(r){
-        if (!r.ok) throw new Error('preview ' + r.status);
+        if (r.redirected) throw new Error('Die Sitzung ist abgelaufen. Melden Sie sich erneut an.');
+        if (!r.ok) throw new Error('Vorschau konnte nicht geladen werden. Wählen Sie „Aktualisieren“.');
         return r.text();
       })
       .then(function(html){
-        frame.srcdoc = html;
+        if (!previewQueued) frame.srcdoc = html;
       })
       .catch(function(err){
-        frame.srcdoc = '<!DOCTYPE html><html><body style="font:14px system-ui;padding:24px;color:#b00">Vorschau fehlgeschlagen: '
-          + String(err && err.message || err) + '</body></html>';
+        error.textContent = err.message || 'Die Vorschau konnte nicht geladen werden.';
+        error.hidden = false;
       })
       .finally(function(){
         previewBusy = false;
@@ -72,15 +75,6 @@
   }
   desktop.onclick = function(){ setMobile(false); };
   mobile.onclick = function(){ setMobile(true); };
-  document.getElementById('prev-tab').onclick = function(){
-    var w = window.open('', '_blank');
-    if (w) {
-      w.document.open();
-      w.document.write(frame.srcdoc || '<p>Vorschau laden…</p>');
-      w.document.close();
-    }
-  };
-
   cards.forEach(function(card){
     card.addEventListener('click', function(){
       selectTemplate(card.getAttribute('data-template'));

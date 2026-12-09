@@ -48,7 +48,7 @@
   function selectTemplate(id){
     if (!id) return;
     tmplInput.value = id;
-    document.querySelectorAll('#kurz-form .template-card').forEach(function(card){
+    activeGrid().querySelectorAll('.template-card').forEach(function(card){
       var on = card.getAttribute('data-template') === id;
       card.classList.toggle('is-selected', on);
       card.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -94,51 +94,50 @@
   });
 
   async function refresh(){
+    clearTimeout(timer);
     updateReadiness(false);
-    if (loading) { loading.hidden = false; loading.textContent = 'PDF-Vorschau wird erstellt…'; }
+    obj.hidden = true;
+    obj.removeAttribute('data');
+    openBtn.hidden = true;
+    openBtn.removeAttribute('href');
+    if (lastUrl) URL.revokeObjectURL(lastUrl);
+    lastUrl = null;
+    loading.hidden = false;
+    loading.textContent = 'PDF-Vorschau wird erstellt …';
     if (pending) pending.abort();
     var controller = new AbortController();
     pending = controller;
-    try { await prepareProfileLogo(); }
-    catch (err) {
-      if (pending === controller && loading) loading.textContent = err.message;
-      return;
-    }
-    if (pending !== controller) return;
-    var body = new FormData(form);
-    body.delete('title');
-    body.delete('quantity');
-    fetch('/app/kurzinfos/preview', {
-      method: 'POST',
-      body: body,
-      credentials: 'same-origin',
-      signal: controller.signal
-    })
-      .then(function(r){
-        if (!r.ok) return r.text().then(function(message){ throw new Error(message.trim()); });
-        return r.blob();
-      })
-      .then(function(b){
-        if (pending !== controller) return;
-        if (loading) loading.hidden = true;
-        if (lastUrl) URL.revokeObjectURL(lastUrl);
-        lastUrl = URL.createObjectURL(b);
-        // Set both the DOM property and attribute. This avoids browser-specific
-        // differences in how <object> reloads a newly created blob URL.
-        obj.data = lastUrl;
-        obj.setAttribute('data', lastUrl);
-        if (openBtn) {
-          openBtn.href = lastUrl;
-          openBtn.hidden = false;
-        }
-        updateReadiness(true);
-      })
-      .catch(function(err){
-        if (err.name !== 'AbortError' && loading && pending === controller) {
-          loading.textContent = (err.message || 'Vorschau konnte nicht erstellt werden.') + ' Bitte erneut versuchen.';
-          loading.hidden = false;
-        }
+    try {
+      await prepareProfileLogo();
+      if (controller.signal.aborted) return;
+      var response = await fetch('/app/kurzinfos/preview', {
+        method: 'POST',
+        body: new FormData(form),
+        credentials: 'same-origin',
+        signal: controller.signal
       });
+      if (response.redirected) throw new Error('Die Sitzung ist abgelaufen. Melden Sie sich erneut an.');
+      if (!response.ok) {
+        var message = response.status < 500 ? (await response.text()).trim() : '';
+        throw new Error(message || 'Vorschau konnte nicht erstellt werden. Versuchen Sie es erneut.');
+      }
+      var pdf = await response.blob();
+      if (pdf.type !== 'application/pdf') throw new Error('Der Server hat keine PDF-Vorschau geliefert.');
+      if (controller.signal.aborted) return;
+      lastUrl = URL.createObjectURL(pdf);
+      openBtn.href = lastUrl;
+      openBtn.hidden = false;
+      if (navigator.pdfViewerEnabled === false) {
+        loading.textContent = 'Die Vorschau ist fertig. Wählen Sie „PDF öffnen“.';
+      } else {
+        obj.data = lastUrl;
+        obj.hidden = false;
+        loading.textContent = 'PDF-Vorschau aktualisiert.';
+      }
+      updateReadiness(true);
+    } catch (err) {
+      if (!controller.signal.aborted) loading.textContent = err.message || 'Vorschau konnte nicht erstellt werden.';
+    }
   }
   function schedule(){ clearTimeout(timer); timer = setTimeout(refresh, 280); }
 

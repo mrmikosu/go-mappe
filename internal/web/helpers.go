@@ -1,7 +1,9 @@
 package web
 
 import (
+	"bytes"
 	"encoding/json"
+	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -15,10 +17,14 @@ func (s *Server) currentUser(r *http.Request) *models.User {
 }
 
 func (s *Server) render(w http.ResponseWriter, name string, data any) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.Templates.ExecuteTemplate(w, name, data); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+	var html bytes.Buffer
+	if err := s.Templates.ExecuteTemplate(&html, name, data); err != nil {
+		log.Printf("render %s: %v", name, err)
+		http.Error(w, "Die Seite konnte nicht geladen werden.", http.StatusInternalServerError)
+		return
 	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = html.WriteTo(w)
 }
 
 func (s *Server) page(w http.ResponseWriter, r *http.Request, name string, data map[string]any) {

@@ -26,11 +26,12 @@ type Server struct {
 
 func New(store *db.Store, authMgr *auth.Manager, pepper, baseURL string, tmplFS, staticFS fs.FS) (*Server, error) {
 	funcs := template.FuncMap{
-		"join":      strings.Join,
-		"hasPrefix": strings.HasPrefix,
-		"year":      func() int { return time.Now().Year() },
-		"add":       func(a, b int) int { return a + b },
-		"list":      func(values ...string) []string { return values },
+		"join":        strings.Join,
+		"hasPrefix":   strings.HasPrefix,
+		"year":        func() int { return time.Now().Year() },
+		"add":         func(a, b int) int { return a + b },
+		"list":        func(values ...string) []string { return values },
+		"followUpDue": isFollowUpDue,
 		"slice": func(s string, a, b int) string {
 			r := []rune(s)
 			if a < 0 {

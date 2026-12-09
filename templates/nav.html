@@ -25,11 +25,11 @@
       <form method="post" action="/logout" class="desktop-only-form">
         <button type="submit" class="icon-btn">Abmelden</button>
       </form>
-      <button type="button" class="icon-btn nav-burger" data-nav-toggle aria-label="Menü öffnen" aria-expanded="false" aria-controls="mobile-nav">☰</button>
+      <button type="button" class="icon-btn nav-burger" data-nav-toggle aria-expanded="false" aria-controls="mobile-nav">Menü</button>
     </div>
   </div>
 </header>
-<nav id="mobile-nav" class="mobile-nav" aria-label="Mobilnavigation">
+<nav id="mobile-nav" class="mobile-nav" aria-label="Mobilnavigation" hidden>
   <div class="nav-group" aria-label="Arbeitsbereich">
     <span class="nav-group-label">Arbeitsbereich</span>
     <a href="/app" class="{{if eq .Path "/app"}}is-active{{end}}"{{if eq .Path "/app"}} aria-current="page"{{end}}>Übersicht</a>
@@ -68,15 +68,11 @@
 {{template "legal-overlay" .}}
 {{end}}
 {{define "legal-overlay"}}
-<div
+<dialog
   id="legal-overlay"
   class="legal-overlay"
-  hidden
-  role="dialog"
-  aria-modal="true"
   aria-labelledby="legal-overlay-title"
 >
-  <div class="legal-overlay-backdrop" data-legal-close tabindex="-1"></div>
   <div class="legal-overlay-panel">
     <div class="legal-overlay-head">
       <h2 id="legal-overlay-title">Impressum</h2>
@@ -99,7 +95,7 @@
       <button type="button" class="btn secondary" data-legal-close>Schließen</button>
     </div>
   </div>
-</div>
+</dialog>
 {{end}}
 {{define "head"}}
   <meta charset="utf-8"/>

@@ -42,32 +42,29 @@
 
   <header class="page-header page-header-row">
     <div>
-      <p class="page-eyebrow">Übersicht</p>
-      <h1>Hallo, {{.Profile.FirstName}}</h1>
-      <p class="page-desc">Ihr zentraler Einstieg für Bewerbungsmappe, Druckkarten und Auswertungen.</p>
+      <h1>Übersicht</h1>
+      <p class="page-desc">Stand Ihrer Bewerbungsmappe und offene Nachfass-Termine.</p>
     </div>
     <div class="page-actions">
-      <a class="btn secondary" href="/app/profil">Profil bearbeiten</a>
-      <a class="btn" href="/app/mappe#veroeffentlichung">{{if .PublicURL}}Mappe anpassen{{else}}Mappe veröffentlichen{{end}}</a>
+      <a class="btn secondary" href="/app/bewerbungen#bewerbung-anlegen">Bewerbung anlegen</a>
     </div>
   </header>
 
   <section class="dashboard-focus" aria-labelledby="dashboard-focus-title">
     <div class="dashboard-focus-copy">
-      <p class="page-eyebrow">Nächster Schritt</p>
       <h2 id="dashboard-focus-title">
-        {{if not .PublicURL}}Mappe veröffentlichen{{else if .Stale}}Mappe aktualisieren{{else if .QualityIssues}}Mappe vervollständigen{{else}}Bewerbungen im Blick behalten{{end}}
+        {{if .DueCount}}Bei Bewerbungen nachfassen{{else if .QualityIssues}}Mappe vervollständigen{{else if not .PublicURL}}Mappe veröffentlichen{{else if .Stale}}Mappe aktualisieren{{else}}Bewerbungen im Blick behalten{{end}}
       </h2>
       <p>
-        {{if not .PublicURL}}Wählen Sie ein Design und machen Sie Ihre Mappe teilbar.{{else if .Stale}}Ihre Profildaten sind neuer als die Live-Version.{{else if .QualityIssues}}Mit den Hinweisen verbessern Sie Ihren ersten Eindruck.{{else}}Planen Sie Nachfass-Termine und behalten Sie Ihre nächsten Aktionen im Blick.{{end}}
+        {{if .DueCount}}{{.DueCount}} {{if eq .DueCount 1}}Nachfass-Termin ist{{else}}Nachfass-Termine sind{{end}} fällig.{{else if .QualityIssues}}{{(index .QualityIssues 0).Detail}}{{else if not .PublicURL}}Wählen Sie ein Design, prüfen Sie die Vorschau und veröffentlichen Sie Ihre Mappe.{{else if .Stale}}Ihre Profildaten sind neuer als die veröffentlichte Version.{{else}}Sehen Sie den Stand Ihrer Bewerbungen und planen Sie Ihre nächsten Termine.{{end}}
       </p>
     </div>
     <div class="dashboard-focus-actions">
-      {{if not .PublicURL}}<a class="btn" href="/app/mappe#veroeffentlichung">Mappe einrichten →</a>
+      {{if .DueCount}}<a class="btn" href="#nachfass-termine">Fällige Termine ansehen</a>
+      {{else if .QualityIssues}}<a class="btn" href="{{(index .QualityIssues 0).Href}}">{{(index .QualityIssues 0).CTA}}</a>
+      {{else if not .PublicURL}}<a class="btn" href="/app/mappe#veroeffentlichung">Mappe einrichten →</a>
       {{else if .Stale}}<a class="btn" href="/app/mappe#veroeffentlichung">Jetzt aktualisieren →</a>
-      {{else if .QualityIssues}}<a class="btn" href="{{(index .QualityIssues 0).Href}}">Hinweis bearbeiten →</a>
       {{else}}<a class="btn" href="/app/bewerbungen">Bewerbungen öffnen →</a>{{end}}
-      <a class="btn secondary" href="/app/profil">Profil prüfen</a>
     </div>
   </section>
 
@@ -157,7 +154,7 @@
     </a>
   </div>
 
-  <div class="card">
+  <div class="card" id="nachfass-termine">
     <div class="card-head">
       <div>
         <div class="row">

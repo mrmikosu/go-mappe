@@ -12,11 +12,11 @@
   {{if .Flash}}<div class="flash"><span>{{.Flash}}</span></div>{{end}}
   <header class="page-header page-header-row">
     <div>
-      <p class="page-eyebrow">Druckkarten</p>
-      <h1>Serien mit QR</h1>
+      <h1>Druckkarten</h1>
       <p class="page-desc">Vorschau aus dem Profil prüfen, dann druckfertiges PDF + individuelle QR-Codes erzeugen.</p>
     </div>
     <div class="page-actions">
+      <a class="btn secondary preview-jump" href="#kartenvorschau">Zur Vorschau</a>
       <a class="btn secondary" href="/app/qr">Zur QR-Verwaltung →</a>
     </div>
   </header>
@@ -172,7 +172,10 @@
           </div>
         </form>
       </div>
-
+    </div>
+    {{template "print_preview" .}}
+  </div>
+  <div class="print-support">
       <div class="card">
         <div class="card-head">
           <div>
@@ -286,9 +289,17 @@
         </form>
       </div>
 
-    </div>
+  </div>
+  </main>
+  {{template "footer" .}}
+</div>
+<script src="/static/js/kurzinfos.js" defer></script>
+</body>
+</html>
+{{end}}
 
-    <aside class="preview-pane card">
+{{define "print_preview"}}
+    <aside id="kartenvorschau" class="preview-pane card">
       <div class="card-head">
         <div>
           <h2>Kartenvorschau</h2>
@@ -296,16 +307,17 @@
         </div>
         <div class="preview-toolbar-actions">
           <button type="button" class="btn secondary sm" id="pdf-refresh-btn">Vorschau aktualisieren</button>
-          <a id="pdf-open-btn" class="btn secondary sm" href="#" target="_blank" rel="noopener" hidden>PDF öffnen ↗</a>
+          <a id="pdf-open-btn" class="btn secondary sm" target="_blank" rel="noopener" hidden>PDF öffnen ↗</a>
         </div>
       </div>
-      <div class="preview-frame-wrap" style="min-height:460px">
-        <div id="pdf-preview-loading" class="preview-loading" role="status" aria-live="polite">PDF-Vorschau wird erstellt…</div>
-        <object id="card-preview" class="pdf-preview" type="application/pdf" data="">
-          <p class="muted" style="padding:1.5rem">PDF-Vorschau im Browser nicht verfügbar. Nutzen Sie oben „PDF öffnen ↗“.</p>
+      <div class="preview-frame-wrap print-preview-frame">
+        <p id="pdf-preview-loading" class="preview-status" role="status"></p>
+        <object id="card-preview" class="pdf-preview" type="application/pdf" aria-label="PDF-Vorschau der Druckkarte" hidden>
+          <p class="preview-status">Öffnen Sie die Vorschau über „PDF öffnen“.</p>
         </object>
+        <noscript><p class="preview-status">Aktivieren Sie JavaScript, um die Druckkarten-Vorschau zu laden.</p></noscript>
       </div>
-      <div id="print-readiness" class="card" style="margin-top:1rem;background:var(--surface-2,rgba(127,127,127,.06))">
+      <div id="print-readiness" class="print-readiness">
         <h3 style="margin-top:0">Druckfreigabe</h3>
         <ul class="check-list" style="margin-bottom:0">
           <li><span id="check-preview" class="check-mark">•</span><span>PDF-Vorschau erzeugt</span></li>
@@ -314,11 +326,4 @@
         </ul>
       </div>
     </aside>
-  </div>
-  </main>
-  {{template "footer" .}}
-</div>
-<script src="/static/js/kurzinfos.js" defer></script>
-</body>
-</html>
 {{end}}

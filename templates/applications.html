@@ -13,36 +13,31 @@
 
   <header class="page-header page-header-row">
     <div>
-      <p class="page-eyebrow">Bewerbungen</p>
-      <h1>Bewerbungs-Management</h1>
-      <p class="page-desc">Übersichtsliste mit Status, Wiedervorlagen, Anschreiben, Job-Beschreibungen, QR-Herkunft und Amt-Belegen.</p>
+      <h1>Bewerbungen</h1>
+      <p class="page-desc">Verwalten Sie Stellen, Nachfass-Termine, Anschreiben und Nachweise.</p>
     </div>
     <div class="page-actions no-print">
-      <a class="btn" href="/app/bewerbungen/import">Stelle importieren</a>
-      <a class="btn secondary" href="/app/bewerbungen/export-all.csv">Alle Bewerbungen (CSV) ↓</a>
-      <a class="btn secondary" href="/app/bewerbungen/export.csv">Amt-Nachweisliste (CSV) ↓</a>
-      <button type="button" class="secondary" onclick="window.print()">Drucken</button>
+      <a class="btn" href="#bewerbung-anlegen">Bewerbung anlegen</a>
+      <details class="export-menu">
+        <summary class="btn secondary">Export &amp; Druck</summary>
+        <div class="export-menu-panel">
+          <a href="/app/bewerbungen/export-all.csv">Alle Bewerbungen als CSV</a>
+          <a href="/app/bewerbungen/export.csv">Amt-Nachweisliste als CSV</a>
+          <button type="button" class="secondary sm" onclick="window.print()">Drucken</button>
+        </div>
+      </details>
     </div>
   </header>
 
   {{template "app_subnav" .}}
 
-  <div class="application-flow" aria-label="Bewerbungsablauf">
-    <div class="application-flow-step is-active"><span>1</span><strong>Erfassen</strong><small>Firma und Stelle</small></div>
-    <div class="application-flow-line" aria-hidden="true"></div>
-    <div class="application-flow-step"><span>2</span><strong>Vorbereiten</strong><small>Unterlagen ergänzen</small></div>
-    <div class="application-flow-line" aria-hidden="true"></div>
-    <div class="application-flow-step"><span>3</span><strong>Nachfassen</strong><small>Termin festlegen</small></div>
-    <div class="application-flow-line" aria-hidden="true"></div>
-    <div class="application-flow-step"><span>4</span><strong>Abschließen</strong><small>Status aktualisieren</small></div>
-  </div>
-
-  <div class="card no-print">
+  <div id="bewerbung-anlegen" class="card no-print">
     <div class="card-head">
       <div>
-        <h2>Schnellerfassung</h2>
+          <h2>Bewerbung erfassen</h2>
         <p class="muted">Firma, Position und optional direkt einen Nachfass-Termin speichern. Details können später ergänzt werden.</p>
       </div>
+      <a class="btn secondary sm" href="/app/bewerbungen/import">Stelle importieren</a>
     </div>
     <form method="post" action="/app/bewerbungen" class="row quick-application-form" style="align-items:flex-end;margin-bottom:1.25rem">
       <div class="field grow"><label for="quick-company">Firma / Arbeitgeber *</label><input id="quick-company" name="company" required placeholder="z. B. Muster GmbH"/></div>
@@ -334,7 +329,7 @@
         </thead>
         <tbody id="app-tbody">
           {{range .Apps}}
-          {{$isDue := and .FollowUpAt (le .FollowUpAt $.Today) (or (eq .Status "entwurf") (eq .Status "beworben") (eq .Status "gespraech"))}}
+          {{$isDue := followUpDue . $.Today}}
           <tr
             class="app-row"
             data-app-item
@@ -396,12 +391,12 @@
                 {{else}}
                   <span class="muted tiny">—</span>
                 {{end}}
-                <button type="button" class="text-link subtle tiny no-print" data-app-toggle="{{.ID}}">{{len .Proofs}} Belege</button>
+                <button type="button" class="text-link subtle tiny no-print" data-app-toggle="{{.ID}}" aria-controls="app-detail-{{.ID}}" aria-expanded="false">{{len .Proofs}} Belege</button>
               </div>
             </td>
             <td class="no-print">
               <div class="row" style="gap:.35rem;flex-wrap:nowrap">
-                <button type="button" class="btn secondary sm" data-app-toggle="{{.ID}}">Details</button>
+                <button type="button" class="btn secondary sm" data-app-toggle="{{.ID}}" aria-controls="app-detail-{{.ID}}" aria-expanded="false">Details</button>
                 <a class="btn secondary sm" href="/app/bewerbungen?copy={{.ID}}" title="Als Vorlage für neue Bewerbung nutzen">Vorlage</a>
                 <a class="btn secondary sm" href="/app/bewerbungen?edit={{.ID}}">Bearbeiten</a>
                 <form method="post" action="/app/bewerbungen/delete" onsubmit="return confirm('Bewerbung und alle Belege wirklich löschen?');" style="margin:0">
@@ -411,7 +406,7 @@
               </div>
             </td>
           </tr>
-          <tr class="app-detail-row" data-app-detail="{{.ID}}" hidden>
+          <tr id="app-detail-{{.ID}}" class="app-detail-row" data-app-detail="{{.ID}}" hidden>
             <td colspan="6">
               <div class="app-detail-panel">
                 {{if or .ContactName .ContactEmail .ContactPhone .ContactAddress .AmtNote .Notes}}
@@ -488,7 +483,7 @@
     <!-- KARTEN-ANSICHT -->
     <div id="app-cards-wrap" class="app-list" hidden>
       {{range .Apps}}
-      {{$isDue := and .FollowUpAt (le .FollowUpAt $.Today) (or (eq .Status "entwurf") (eq .Status "beworben") (eq .Status "gespraech"))}}
+      {{$isDue := followUpDue . $.Today}}
       <article
         class="app-card"
         data-app-card
@@ -627,17 +622,18 @@
     </div>
 
     <div id="app-kanban-wrap" class="app-kanban" hidden>
-      {{range $status := (list "entwurf" "beworben" "gespraech" "angebot" "absage")}}
+      {{range $status := (list "entwurf" "beworben" "gespraech" "angebot" "absage" "zurueckgezogen")}}
       <section class="app-kanban-column" data-kanban-column="{{$status}}">
         <h3>{{index $.StatusLabels $status}} <span class="muted tiny" data-kanban-count="{{$status}}">0</span></h3>
         <div class="app-kanban-items">
           {{range $.Apps}}
           {{if eq .Status $status}}
-          <article class="app-kanban-card" data-kanban-card data-status="{{.Status}}" data-source="{{.SourceType}}" data-has-qr="{{if gt .QRCodeID 0}}1{{else}}0{{end}}" data-amt="{{if .IsAmtRequired}}1{{else}}0{{end}}" data-amt-status="{{.AmtStatus}}" data-due="0" data-date="{{.AppliedAt}}" data-followup="{{.FollowUpAt}}" data-company="{{.Company}}" data-search="{{.Company}} {{.Position}} {{.SourceDetail}} {{.QRCopyCode}} {{.ContactName}} {{.Notes}}">
+          {{$isDue := followUpDue . $.Today}}
+          <article class="app-kanban-card" data-kanban-card data-status="{{.Status}}" data-source="{{.SourceType}}" data-has-qr="{{if gt .QRCodeID 0}}1{{else}}0{{end}}" data-amt="{{if .IsAmtRequired}}1{{else}}0{{end}}" data-amt-status="{{.AmtStatus}}" data-due="{{if $isDue}}1{{else}}0{{end}}" data-date="{{.AppliedAt}}" data-followup="{{.FollowUpAt}}" data-company="{{.Company}}" data-search="{{.Company}} {{.Position}} {{.SourceDetail}} {{.QRCopyCode}} {{.QRCodeLabel}} {{.ContactName}} {{.ContactEmail}} {{.AmtNote}} {{.Notes}} {{.CoverLetter}}">
             <div class="status-pill">{{index $.StatusLabels .Status}}</div>
             <h4>{{.Position}}</h4>
             <p class="muted">{{.Company}}</p>
-            {{if .FollowUpAt}}<p class="tiny">Nachfassen: {{.FollowUpAt}}</p>{{end}}
+            {{if .FollowUpAt}}<p class="tiny {{if $isDue}}app-due-text{{end}}">{{if $isDue}}Fällig{{else}}Nachfassen{{end}}: {{.FollowUpAt}}</p>{{end}}
             <a class="btn secondary sm" href="/app/bewerbungen?edit={{.ID}}">Öffnen</a>
           </article>
           {{end}}
@@ -647,7 +643,7 @@
       {{end}}
     </div>
 
-    <p id="app-empty-filter" class="muted" hidden style="margin-top:.85rem">Keine Bewerbungen passen zu diesem Filter.</p>
+    <p id="app-empty-filter" class="muted" role="status" hidden>Keine Bewerbungen passen zu diesem Filter.</p>
     {{else}}
     <p class="muted">Noch keine Bewerbungen erfasst. Legen Sie oben Ihre erste Bewerbung an.</p>
     {{end}}
@@ -675,8 +671,19 @@
     if (tableWrap) tableWrap.hidden = (mode !== 'list');
     if (cardsWrap) cardsWrap.hidden = (mode !== 'cards');
     if (kanbanWrap) kanbanWrap.hidden = (mode !== 'kanban');
-    viewBtns.forEach(function(b){ b.classList.toggle('is-active', b.getAttribute('data-app-view') === mode); });
-    try { localStorage.setItem('mw-app-view', mode); } catch(e) {}
+    viewBtns.forEach(function(b){ setPressed(b, b.getAttribute('data-app-view') === mode); });
+  }
+
+  function setPressed(button, active){
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+
+  function setDetail(row, open){
+    row.hidden = !open;
+    document.querySelectorAll('[aria-controls="' + row.id + '"]').forEach(function(button){
+      button.setAttribute('aria-expanded', String(open));
+    });
   }
 
   function matches(el){
@@ -707,7 +714,7 @@
       row.hidden = !show;
       var id = row.getAttribute('data-id');
       var det = tbody ? tbody.querySelector('[data-app-detail="' + id + '"]') : null;
-      if (det && !show) det.hidden = true;
+      if (det && !show && !det.hidden) setDetail(det, false);
       if (show) shown++;
     });
     cards.forEach(function(card){
@@ -763,27 +770,36 @@
       cards.sort(function(a, b){ return cmp(a, b, mode); });
       cards.forEach(function(card){ cardsWrap.appendChild(card); });
     }
+    if (kanbanWrap) {
+      kanbanWrap.querySelectorAll('.app-kanban-items').forEach(function(column){
+        Array.from(column.children).sort(function(a, b){ return cmp(a, b, mode); }).forEach(function(card){
+          column.appendChild(card);
+        });
+      });
+    }
   }
 
   document.addEventListener('click', function(e){
     var toggle = e.target.closest('[data-app-toggle]');
     if (toggle && tbody) {
-      var id = toggle.getAttribute('data-app-toggle');
-      var det = tbody.querySelector('[data-app-detail="' + id + '"]');
-      if (det) det.hidden = !det.hidden;
+      var det = document.getElementById(toggle.getAttribute('aria-controls'));
+      if (det) setDetail(det, det.hidden);
     }
   });
 
   filterBtns.forEach(function(btn){
+    setPressed(btn, btn.getAttribute('data-app-filter') === filter);
     btn.addEventListener('click', function(){
       filter = btn.getAttribute('data-app-filter') || 'all';
-      filterBtns.forEach(function(b){ b.classList.toggle('is-active', b === btn); });
+      filterBtns.forEach(function(b){ setPressed(b, b === btn); });
       applyFilter();
     });
   });
   viewBtns.forEach(function(btn){
     btn.addEventListener('click', function(){
-      setView(btn.getAttribute('data-app-view'));
+      var view = btn.getAttribute('data-app-view');
+      setView(view);
+      try { localStorage.setItem('mw-app-view', view); } catch(e) {}
     });
   });
   if (query) query.addEventListener('input', applyFilter);
@@ -807,9 +823,9 @@
     });
   }
 
-  var savedView = 'list';
-  try { savedView = localStorage.getItem('mw-app-view') || 'list'; } catch(e) {}
-  setView(savedView);
+  var savedView;
+  try { savedView = localStorage.getItem('mw-app-view'); } catch(e) {}
+  setView(savedView || (matchMedia('(max-width: 720px)').matches ? 'cards' : 'list'));
   applyFilter();
 })();
 </script>
