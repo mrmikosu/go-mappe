@@ -14,11 +14,11 @@ import (
 )
 
 var appStatusLabels = map[string]string{
-	"entwurf":       "Entwurf",
-	"beworben":      "Beworben",
-	"gespraech":     "Gespräch",
-	"angebot":       "Angebot",
-	"absage":        "Absage",
+	"entwurf":        "Entwurf",
+	"beworben":       "Beworben",
+	"gespraech":      "Gespräch",
+	"angebot":        "Angebot",
+	"absage":         "Absage",
 	"zurueckgezogen": "Zurückgezogen",
 }
 
@@ -557,14 +557,14 @@ func (s *Server) handleApplicationTemplatesGet(w http.ResponseWriter, r *http.Re
 	editID, _ := strconv.ParseInt(r.URL.Query().Get("edit"), 10, 64)
 
 	s.page(w, r, "applications_templates.html", map[string]any{
-		"User":          u,
-		"Profile":       p,
-		"Templates":     tpls,
-		"EditTplID":     editID,
-		"Snippets":      buildProfileSnippets(u, p, careers, skills),
-		"StarterBody":   starterCoverLetter(p),
-		"StarterTitle":  "Standard-Anschreiben",
-		"Today":         time.Now().Format("2006-01-02"),
+		"User":         u,
+		"Profile":      p,
+		"Templates":    tpls,
+		"EditTplID":    editID,
+		"Snippets":     buildProfileSnippets(u, p, careers, skills),
+		"StarterBody":  starterCoverLetter(p),
+		"StarterTitle": "Standard-Anschreiben",
+		"Today":        time.Now().Format("2006-01-02"),
 	})
 }
 
@@ -639,11 +639,11 @@ type calEvent struct {
 }
 
 type calDay struct {
-	DayNum    int
-	DateISO   string
-	InMonth   bool
-	IsToday   bool
-	Events    []calEvent
+	DayNum  int
+	DateISO string
+	InMonth bool
+	IsToday bool
+	Events  []calEvent
 }
 
 var germanMonths = []string{
@@ -725,6 +725,48 @@ func (s *Server) handleApplicationCalendarGet(w http.ResponseWriter, r *http.Req
 		"UpcomingApps": upcomingApps,
 		"StatusLabels": appStatusLabels,
 	})
+}
+
+func icsText(value string) string {
+	return strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\r\n", `\n`, "\n", `\n`).Replace(strings.TrimSpace(value))
+}
+
+func (s *Server) handleApplicationCalendarICS(w http.ResponseWriter, r *http.Request) {
+	u := s.currentUser(r)
+	p, _ := s.Store.ProfileByUserID(u.ID)
+	apps, err := s.Store.ListApplications(p.ID)
+	if err != nil {
+		http.Error(w, "Kalender konnte nicht geladen werden.", http.StatusInternalServerError)
+		return
+	}
+	var b strings.Builder
+	b.WriteString("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Mappenwerk//Bewerbungen//DE\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\n")
+	for _, a := range apps {
+		add := func(date, kind, summary string) {
+			if len(date) != 10 {
+				return
+			}
+			next := date
+			if parsed, err := time.Parse("2006-01-02", date); err == nil {
+				next = parsed.AddDate(0, 0, 1).Format("2006-01-02")
+			}
+			b.WriteString("BEGIN:VEVENT\r\n")
+			fmt.Fprintf(&b, "UID:mappenwerk-app-%d-%s@local\r\n", a.ID, kind)
+			fmt.Fprintf(&b, "DTSTAMP:%s\r\n", time.Now().UTC().Format("20060102T150405Z"))
+			fmt.Fprintf(&b, "DTSTART;VALUE=DATE:%s\r\nDTEND;VALUE=DATE:%s\r\n", strings.ReplaceAll(date, "-", ""), strings.ReplaceAll(next, "-", ""))
+			fmt.Fprintf(&b, "SUMMARY:%s\r\n", icsText(summary))
+			fmt.Fprintf(&b, "DESCRIPTION:%s\r\n", icsText("Status: "+appStatusLabels[a.Status]+" | Bewerbung in Mappenwerk öffnen"))
+			b.WriteString("END:VEVENT\r\n")
+		}
+		add(a.AppliedAt, "applied", "Bewerbung: "+a.Company+" – "+a.Position)
+		if a.FollowUpAt != "" && (a.Status == "entwurf" || a.Status == "beworben" || a.Status == "gespraech") {
+			add(a.FollowUpAt, "followup", "Nachfassen: "+a.Company+" – "+a.Position)
+		}
+	}
+	b.WriteString("END:VCALENDAR\r\n")
+	w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="mappenwerk-bewerbungen.ics"`)
+	_, _ = w.Write([]byte(b.String()))
 }
 
 type linkedProof struct {

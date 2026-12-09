@@ -149,6 +149,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /app/bewerbungen/vorlagen/update", s.requireAuth(s.handleApplicationTemplateUpdate))
 	mux.HandleFunc("POST /app/bewerbungen/vorlagen/delete", s.requireAuth(s.handleApplicationTemplateDelete))
 	mux.HandleFunc("GET /app/bewerbungen/kalender", s.requireAuth(s.handleApplicationCalendarGet))
+	mux.HandleFunc("GET /app/bewerbungen/kalender.ics", s.requireAuth(s.handleApplicationCalendarICS))
 	mux.HandleFunc("GET /app/bewerbungen/medien", s.requireAuth(s.handleApplicationMediaGet))
 
 	mux.HandleFunc("GET /app/analytics", s.requireAuth(s.handleAnalytics))
